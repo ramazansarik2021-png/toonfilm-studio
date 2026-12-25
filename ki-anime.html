@@ -21,7 +21,9 @@ canvas{max-width:100%;height:auto;border-radius:12px;margin-top:12px;display:blo
 <h1>KI-Anime</h1>
 <p>Eine KI zeichnet dein Foto oder kurzes Video im Anime-Stil neu. Sie rechnet auf deinem Gerät, nichts wird hochgeladen. Die KI-Bibliothek wird aus dem Internet geladen.</p>
 <p><strong>1. Einmalig:</strong> <a href="https://github.com/TachibanaYoshino/AnimeGANv3/releases/download/v1.1.0/AnimeGANv3_Hayao_36.onnx">KI-Datei herunterladen</a> und dann hier auswählen. Die Seite merkt sie sich in diesem Browser.</p>
+<a href="https://github.com/TachibanaYoshino/AnimeGANv3/releases/download/v1.1.0/AnimeGANv3_Shinkai_37.onnx">Zweiten Stil „Shinkai“ herunterladen</a><br>
 <label class="btn">KI-Datei wählen<input type="file" id="model" hidden></label>
+<label>Stil <select id="style"><option>Hayao</option><option>Shinkai</option></select></label>
 <p id="modelStatus">Noch keine KI-Datei gewählt.</p>
 <p><strong>2.</strong> Foto wählen und umwandeln.</p>
 <p>KI-Modell: <a href="https://github.com/TachibanaYoshino/AnimeGANv3">AnimeGANv3</a>, nur für nicht-kommerzielle Nutzung.</p>
@@ -48,8 +50,9 @@ canvas{max-width:100%;height:auto;border-radius:12px;margin-top:12px;display:blo
 const $=id=>document.getElementById(id);
 const view=$('view'),ctx=view.getContext('2d',{willReadFrequently:true});
 let img=null,session=null,model=null;
+const models={},KEY={Hayao:'model',Shinkai:'Shinkai'};
 let video=null,frames=[],stop=false,result=null,busy=false,audio=null;
-let fps=8,wake=null;const IDS=['go','file','size','model','vgo','vfile','len','fps','vmake'];
+let fps=8,wake=null;const IDS=['go','file','size','model','style','vgo','vfile','len','fps','vmake'];
 const awake=async()=>{try{wake=await navigator.wakeLock.request('screen')}catch(e){}};
 const sleep=()=>{if(wake)wake.release().catch(()=>{});wake=null};
 const ready=()=>{if(busy)return;for(const id of IDS)$(id).disabled=false;$('go').disabled=!(img&&model);$('vgo').disabled=!(video&&model)};
@@ -62,12 +65,18 @@ function fit(w,h){let s=Math.min(1,+$('size').value/Math.max(w,h));s=Math.max(s,
 function store(mode,fn){return new Promise((ok,no)=>{const o=indexedDB.open('ki-anime',1);
   o.onupgradeneeded=()=>o.result.createObjectStore('f');o.onerror=()=>no(o.error);
   o.onsuccess=()=>{const t=o.result.transaction('f',mode),r=fn(t.objectStore('f'));t.oncomplete=()=>ok(r.result);t.onerror=()=>no(t.error)}})}
-function setModel(m){model=m;session=null;$('modelStatus').textContent='KI-Datei bereit: '+m.name;ready()}
-store('readonly',s=>s.get('model')).then(m=>m&&!model&&setModel(m)).catch(()=>{});
+// Gewählten Stil aktivieren
+function use(){const name=$('style').value;model=models[name]||null;session=null;
+  $('modelStatus').textContent=model?'Stil '+name+' bereit: '+model.name:'Für '+name+' fehlt noch die KI-Datei.';ready()}
+for(const name in KEY)store('readonly',s=>s.get(KEY[name])).then(m=>{if(m&&!models[name]){models[name]=m;
+  if(name==='Shinkai'&&!models.Hayao)$('style').value=name;if(!busy)use()}}).catch(()=>{});
+$('style').onchange=()=>{reset();$('save').hidden=true;if(img)draw();use()};
 $('model').onchange=e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   if(!/\.onnx$/i.test(f.name)){$('modelStatus').textContent='Das ist nicht die KI-Datei. Sie endet auf .onnx.';return}
-  setModel(f);store('readwrite',s=>s.put(f,'model')).catch(()=>{});
+  const name=/shinkai/i.test(f.name)?'Shinkai':'Hayao';
+  models[name]=f;$('style').value=name;reset();use();
+  store('readwrite',s=>s.put(f,KEY[name])).catch(()=>{});
 };
 const say=t=>$('status').textContent=t;
 function draw(){
