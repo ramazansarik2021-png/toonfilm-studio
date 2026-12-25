@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>KI-Anime (Foto)</title>
+<title>KI-Anime</title>
 <style>
 body{margin:0;background:#14121f;color:#f4f1ff;font:16px/1.5 system-ui,sans-serif;padding:20px 16px}
 main{max-width:720px;margin:auto}
@@ -18,8 +18,8 @@ canvas{max-width:100%;height:auto;border-radius:12px;margin-top:12px;display:blo
 <body>
 <main>
 <p><a href="index.html">← zurück zum ToonFilm Studio</a></p>
-<h1>KI-Anime für Fotos</h1>
-<p>Eine KI zeichnet dein Foto im Anime-Stil neu. Sie rechnet auf deinem Gerät, das Foto wird nicht hochgeladen. Die KI-Bibliothek wird aus dem Internet geladen.</p>
+<h1>KI-Anime</h1>
+<p>Eine KI zeichnet dein Foto oder kurzes Video im Anime-Stil neu. Sie rechnet auf deinem Gerät, nichts wird hochgeladen. Die KI-Bibliothek wird aus dem Internet geladen.</p>
 <p><strong>1. Einmalig:</strong> <a href="https://github.com/TachibanaYoshino/AnimeGANv3/releases/download/v1.1.0/AnimeGANv3_Hayao_36.onnx">KI-Datei herunterladen</a> und dann hier auswählen. Die Seite merkt sie sich in diesem Browser.</p>
 <label class="btn">KI-Datei wählen<input type="file" id="model" hidden></label>
 <p id="modelStatus">Noch keine KI-Datei gewählt.</p>
@@ -31,13 +31,30 @@ canvas{max-width:100%;height:auto;border-radius:12px;margin-top:12px;display:blo
 <button class="btn" id="save" hidden>Bild speichern</button>
 <p id="status" role="status">Wähle zuerst ein Foto.</p>
 <canvas id="view" hidden></canvas>
+<h2>Kurzes Video</h2>
+<p>Die KI zeichnet jedes Bild einzeln. Das dauert viel länger als das Video selbst. Fang mit 3 Sekunden an und lass den Bildschirm an.</p>
+<label>Länge <select id="len"><option value="3" selected>erste 3 Sekunden</option><option value="5">erste 5 Sekunden</option><option value="10">erste 10 Sekunden</option></select></label><br>
+<label class="btn">Video wählen<input type="file" id="vfile" accept="video/*" hidden></label>
+<button class="btn" id="vgo" disabled>Bilder umwandeln</button>
+<button class="btn" id="vstop" hidden>Abbrechen</button>
+<button class="btn" id="vmake" hidden>Video erstellen</button>
+<button class="btn" id="vsave" hidden>Video speichern</button>
+<p id="vstatus" role="status">Wähle ein Video.</p>
+<canvas id="vview" hidden></canvas>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const view=$('view'),ctx=view.getContext('2d',{willReadFrequently:true});
 let img=null,session=null,model=null;
-const ready=()=>$('go').disabled=!(img&&model);
+let video=null,frames=[],stop=false,result=null,busy=false,audio=null;
+const FPS=8,IDS=['go','file','size','model','vgo','vfile','len','vmake'];
+const ready=()=>{if(busy)return;for(const id of IDS)$(id).disabled=false;$('go').disabled=!(img&&model);$('vgo').disabled=!(video&&model)};
+const lock=()=>{busy=true;for(const id of IDS)$(id).disabled=true};
+const unlock=()=>{busy=false;ready()};
+// Seiten: Vielfache von 8, kurze Seite mindestens 256, Seitenverhältnis bleibt
+function fit(w,h){let s=Math.min(1,+$('size').value/Math.max(w,h));s=Math.max(s,256/Math.min(w,h));
+  return [Math.floor(w*s/8)*8,Math.floor(h*s/8)*8]}
 // KI-Datei im Browser speichern, damit man sie nur einmal wählen muss
 function store(mode,fn){return new Promise((ok,no)=>{const o=indexedDB.open('ki-anime',1);
   o.onupgradeneeded=()=>o.result.createObjectStore('f');o.onerror=()=>no(o.error);
@@ -51,10 +68,7 @@ $('model').onchange=e=>{
 };
 const say=t=>$('status').textContent=t;
 function draw(){
-  // Seiten auf Vielfache von 8 bringen, mindestens 256
-  const s=Math.min(1,+$('size').value/Math.max(img.width,img.height));
-  const to8=v=>Math.max(256,Math.floor(v*s/8)*8);
-  view.width=to8(img.width);view.height=to8(img.height);
+  [view.width,view.height]=fit(img.width,img.height);
   ctx.drawImage(img,0,0,view.width,view.height);view.hidden=false;
 }
 $('file').onchange=async e=>{
@@ -62,7 +76,7 @@ $('file').onchange=async e=>{
   try{img=await createImageBitmap(f);draw();ready();$('save').hidden=true;say(model?'Bereit.':'Jetzt fehlt noch die KI-Datei (Schritt 1).')}
   catch(err){say('Dieses Bild kann nicht gelesen werden. Bitte nimm ein JPG oder PNG.')}
 };
-$('size').onchange=()=>{if(img){draw();$('save').hidden=true}};
+$('size').onchange=()=>{reset();if(img){draw();$('save').hidden=true}};
 async function load(){
   if(!window.ort)throw new Error('KI-Bibliothek nicht geladen');
   ort.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
@@ -76,24 +90,95 @@ async function run(px,w,h,nchw){
   const out=await session.run({[session.inputNames[0]]:t});
   return out[session.outputNames[0]];
 }
+async function convert(image){
+  const w=image.width,h=image.height;let out;
+  try{out=await run(image.data,w,h,false)}catch(first){out=await run(image.data,w,h,true)}
+  const d=out.dims,nchw=d[1]===3,oh=nchw?d[2]:d[1],ow=nchw?d[3]:d[2];
+  const res=new ImageData(ow,oh);
+  for(let i=0;i<ow*oh;i++){for(let c=0;c<3;c++)res.data[i*4+c]=(out.data[nchw?c*ow*oh+i:i*3+c]+1)*127.5;res.data[i*4+3]=255}
+  return res;
+}
+const tick=()=>new Promise(r=>setTimeout(r,30));
 $('go').onclick=async()=>{
-  for(const id of ['go','file','size','model'])$(id).disabled=true;
+  lock();
   try{
     draw();say('KI wird geladen …');
     session=session||await load();
-    say('Die KI zeichnet … das kann eine Weile dauern. Seite offen lassen.');
-    await new Promise(r=>setTimeout(r,50));
-    const w=view.width,h=view.height,image=ctx.getImageData(0,0,w,h);
-    let out;
-    try{out=await run(image.data,w,h,false)}catch(first){out=await run(image.data,w,h,true)}
-    const d=out.dims,nchw=d[1]===3,oh=nchw?d[2]:d[1],ow=nchw?d[3]:d[2];
-    const res=new ImageData(ow,oh);
-    for(let i=0;i<ow*oh;i++){for(let c=0;c<3;c++)res.data[i*4+c]=(out.data[nchw?c*ow*oh+i:i*3+c]+1)*127.5;res.data[i*4+3]=255}
-    view.width=ow;view.height=oh;ctx.putImageData(res,0,0);
+    say('Die KI zeichnet … das kann eine Weile dauern. Seite offen lassen.');await tick();
+    const res=await convert(ctx.getImageData(0,0,view.width,view.height));
+    view.width=res.width;view.height=res.height;ctx.putImageData(res,0,0);
     $('save').hidden=false;say('Fertig.');
   }catch(e){say('Das hat nicht geklappt: '+(e&&e.message||e))}
-  for(const id of ['go','file','size','model'])$(id).disabled=false;
+  unlock();
 };
+// ---------- Video ----------
+const vview=$('vview'),vctx=vview.getContext('2d',{willReadFrequently:true});
+const vsay=t=>$('vstatus').textContent=t;
+const wait=(el,ev)=>new Promise((ok,no)=>{el.addEventListener(ev,ok,{once:true});el.addEventListener('error',()=>no(new Error('Video kann nicht gelesen werden')),{once:true})});
+function reset(){frames.forEach(f=>f.close());frames=[];result=null;$('vmake').hidden=$('vsave').hidden=true}
+$('vfile').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  reset();video=null;audio=null;
+  const v=document.createElement('video');v.playsInline=true;v.preload='auto';
+  try{const p=wait(v,'loadeddata');v.src=URL.createObjectURL(f);v.load();await p;video=v;
+    [vview.width,vview.height]=fit(v.videoWidth,v.videoHeight);vctx.drawImage(v,0,0,vview.width,vview.height);vview.hidden=false;
+    vsay(model?'Bereit.':'Jetzt fehlt noch die KI-Datei (Schritt 1).');
+  }catch(err){vsay('Dieses Video kann nicht gelesen werden. Bitte nimm ein MP4.')}
+  ready();
+};
+$('len').onchange=()=>{reset();if(video)vsay('Bereit.')};
+$('vgo').onclick=async()=>{
+  lock();reset();stop=false;$('vstop').hidden=false;
+  let wake=null;try{wake=await navigator.wakeLock.request('screen')}catch(e){}
+  try{
+    vsay('KI wird geladen …');session=session||await load();
+    video.pause();
+    const dur=Math.min(+$('len').value,isFinite(video.duration)?video.duration:+$('len').value);
+    const total=Math.max(1,Math.floor(dur*FPS)),[w,h]=fit(video.videoWidth,video.videoHeight),start=Date.now();
+    vsay('Bild 1 von '+total+' …');
+    for(let i=0;i<total&&!stop;i++){
+      const t=(i+.5)/FPS;
+      if(Math.abs(video.currentTime-t)>.001){const p=wait(video,'seeked');video.currentTime=t;await p}
+      vview.width=w;vview.height=h;vctx.drawImage(video,0,0,w,h);
+      const res=await convert(vctx.getImageData(0,0,w,h));
+      vview.width=res.width;vview.height=res.height;vctx.putImageData(res,0,0);
+      frames.push(await createImageBitmap(res));
+      const left=Math.ceil((Date.now()-start)/(i+1)*(total-i-1)/1000);
+      vsay('Bild '+(i+1)+' von '+total+(left?' – noch etwa '+(left>90?Math.ceil(left/60)+' Minuten':left+' Sekunden'):''));
+      await tick();
+    }
+    if(stop){reset();vsay('Abgebrochen.')}
+    else{$('vmake').hidden=false;vsay('Alle Bilder fertig. Tippe auf „Video erstellen“.')}
+  }catch(e){reset();vsay('Das hat nicht geklappt: '+(e&&e.message||e))}
+  if(wake)wake.release().catch(()=>{});
+  $('vstop').hidden=true;unlock();
+};
+$('vstop').onclick=()=>{stop=true};
+$('vmake').onclick=async()=>{
+  lock();$('vsave').hidden=true;result=null;
+  try{
+    // Ton aus dem Original holen (muss direkt nach dem Antippen starten)
+    if(!audio){const c=new (window.AudioContext||window.webkitAudioContext)(),d=c.createMediaStreamDestination();c.createMediaElementSource(video).connect(d);audio={c,d}}
+    audio.c.resume();
+    const len=frames.length/FPS;
+    vview.width=frames[0].width;vview.height=frames[0].height;vctx.drawImage(frames[0],0,0);
+    video.currentTime=0;await video.play();
+    const stream=vview.captureStream(30);audio.d.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+    const type=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+    const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:5e6}),chunks=[];
+    rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+    const done=new Promise(r=>rec.onstop=r);
+    rec.start();vsay('Video wird zusammengesetzt … Seite offen lassen.');
+    await new Promise(r=>{(function step(){const t=video.currentTime;
+      vctx.drawImage(frames[Math.min(frames.length-1,Math.floor(t*FPS))],0,0);
+      if(t>=len||video.ended)r();else requestAnimationFrame(step)})()});
+    rec.stop();video.pause();await done;
+    result={blob:new Blob(chunks,{type}),name:'ki-anime.'+(type.startsWith('video/mp4')?'mp4':'webm')};
+    $('vsave').hidden=false;vsay('Fertig. Tippe auf „Video speichern“.');
+  }catch(e){vsay('Das hat nicht geklappt: '+(e&&e.message||e))}
+  unlock();
+};
+$('vsave').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(result.blob);a.download=result.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)};
 $('save').onclick=()=>view.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='ki-anime.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)},'image/png');
 </script>
 </body>
