@@ -33,7 +33,8 @@ canvas{max-width:100%;height:auto;border-radius:12px;margin-top:12px;display:blo
 <canvas id="view" hidden></canvas>
 <h2>Kurzes Video</h2>
 <p>Die KI zeichnet jedes Bild einzeln. Das dauert viel länger als das Video selbst. Fang mit 3 Sekunden an und lass den Bildschirm an.</p>
-<label>Länge <select id="len"><option value="3" selected>erste 3 Sekunden</option><option value="5">erste 5 Sekunden</option><option value="10">erste 10 Sekunden</option></select></label><br>
+<label>Länge <select id="len"><option value="3" selected>erste 3 Sekunden</option><option value="5">erste 5 Sekunden</option><option value="10">erste 10 Sekunden</option><option value="30">erste 30 Sekunden</option><option value="60">erste Minute</option><option value="120">erste 2 Minuten</option><option value="180">erste 3 Minuten</option></select></label>
+<label>Bilder pro Sekunde <select id="fps"><option value="4">4 (halbe Wartezeit)</option><option value="8" selected>8 (flüssiger)</option></select></label><br>
 <label class="btn">Video wählen<input type="file" id="vfile" accept="video/*" hidden></label>
 <button class="btn" id="vgo" disabled>Bilder umwandeln</button>
 <button class="btn" id="vstop" hidden>Abbrechen</button>
@@ -48,7 +49,9 @@ const $=id=>document.getElementById(id);
 const view=$('view'),ctx=view.getContext('2d',{willReadFrequently:true});
 let img=null,session=null,model=null;
 let video=null,frames=[],stop=false,result=null,busy=false,audio=null;
-const FPS=8,IDS=['go','file','size','model','vgo','vfile','len','vmake'];
+let fps=8,wake=null;const IDS=['go','file','size','model','vgo','vfile','len','fps','vmake'];
+const awake=async()=>{try{wake=await navigator.wakeLock.request('screen')}catch(e){}};
+const sleep=()=>{if(wake)wake.release().catch(()=>{});wake=null};
 const ready=()=>{if(busy)return;for(const id of IDS)$(id).disabled=false;$('go').disabled=!(img&&model);$('vgo').disabled=!(video&&model)};
 const lock=()=>{busy=true;for(const id of IDS)$(id).disabled=true};
 const unlock=()=>{busy=false;ready()};
@@ -115,7 +118,7 @@ $('go').onclick=async()=>{
 const vview=$('vview'),vctx=vview.getContext('2d',{willReadFrequently:true});
 const vsay=t=>$('vstatus').textContent=t;
 const wait=(el,ev)=>new Promise((ok,no)=>{el.addEventListener(ev,ok,{once:true});el.addEventListener('error',()=>no(new Error('Video kann nicht gelesen werden')),{once:true})});
-function reset(){frames.forEach(f=>f.close());frames=[];result=null;$('vmake').hidden=$('vsave').hidden=true}
+function reset(){frames=[];result=null;$('vmake').hidden=$('vsave').hidden=true}
 $('vfile').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   reset();video=null;audio=null;
@@ -126,31 +129,33 @@ $('vfile').onchange=async e=>{
   }catch(err){vsay('Dieses Video kann nicht gelesen werden. Bitte nimm ein MP4.')}
   ready();
 };
-$('len').onchange=()=>{reset();if(video)vsay('Bereit.')};
+$('len').onchange=$('fps').onchange=()=>{reset();if(video)vsay('Bereit.')};
 $('vgo').onclick=async()=>{
   lock();reset();stop=false;$('vstop').hidden=false;
-  let wake=null;try{wake=await navigator.wakeLock.request('screen')}catch(e){}
+  await awake();fps=+$('fps').value;
   try{
     vsay('KI wird geladen …');session=session||await load();
     video.pause();
     const dur=Math.min(+$('len').value,isFinite(video.duration)?video.duration:+$('len').value);
-    const total=Math.max(1,Math.floor(dur*FPS)),[w,h]=fit(video.videoWidth,video.videoHeight),start=Date.now();
+    const total=Math.max(1,Math.floor(dur*fps)),[w,h]=fit(video.videoWidth,video.videoHeight),start=Date.now();
     vsay('Bild 1 von '+total+' …');
     for(let i=0;i<total&&!stop;i++){
-      const t=(i+.5)/FPS;
+      const t=(i+.5)/fps;
       if(Math.abs(video.currentTime-t)>.001){const p=wait(video,'seeked');video.currentTime=t;await p}
       vview.width=w;vview.height=h;vctx.drawImage(video,0,0,w,h);
       const res=await convert(vctx.getImageData(0,0,w,h));
       vview.width=res.width;vview.height=res.height;vctx.putImageData(res,0,0);
-      frames.push(await createImageBitmap(res));
+      const jpg=await new Promise(r=>vview.toBlob(r,'image/jpeg',.9));
+      if(!jpg)throw new Error('Speicher voll. Bitte eine kürzere Länge wählen.');
+      frames.push(jpg);
       const left=Math.ceil((Date.now()-start)/(i+1)*(total-i-1)/1000);
-      vsay('Bild '+(i+1)+' von '+total+(left?' – noch etwa '+(left>90?Math.ceil(left/60)+' Minuten':left+' Sekunden'):''));
+      vsay('Bild '+(i+1)+' von '+total+(left?' – noch etwa '+(left>5400?'über '+Math.floor(left/3600)+' Stunden':left>90?Math.ceil(left/60)+' Minuten':left+' Sekunden'):''));
       await tick();
     }
     if(stop){reset();vsay('Abgebrochen.')}
     else{$('vmake').hidden=false;vsay('Alle Bilder fertig. Tippe auf „Video erstellen“.')}
   }catch(e){reset();vsay('Das hat nicht geklappt: '+(e&&e.message||e))}
-  if(wake)wake.release().catch(()=>{});
+  sleep();
   $('vstop').hidden=true;unlock();
 };
 $('vstop').onclick=()=>{stop=true};
@@ -160,23 +165,29 @@ $('vmake').onclick=async()=>{
     // Ton aus dem Original holen (muss direkt nach dem Antippen starten)
     if(!audio){const c=new (window.AudioContext||window.webkitAudioContext)(),d=c.createMediaStreamDestination();c.createMediaElementSource(video).connect(d);audio={c,d}}
     audio.c.resume();
-    const len=frames.length/FPS;
-    vview.width=frames[0].width;vview.height=frames[0].height;vctx.drawImage(frames[0],0,0);
+    const len=frames.length/fps,first=await createImageBitmap(frames[0]);
+    vview.width=first.width;vview.height=first.height;vctx.drawImage(first,0,0);first.close();
+    await awake();
     video.currentTime=0;await video.play();
     const stream=vview.captureStream(30);audio.d.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
     const type=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
-    const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:5e6}),chunks=[];
+    const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:3e6}),chunks=[];
     rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
     const done=new Promise(r=>rec.onstop=r);
     rec.start();vsay('Video wird zusammengesetzt … Seite offen lassen.');
-    await new Promise(r=>{(function step(){const t=video.currentTime;
-      vctx.drawImage(frames[Math.min(frames.length-1,Math.floor(t*FPS))],0,0);
+    // Beim Wechsel der App anhalten, danach weiterlaufen
+    const hide=()=>{if(document.hidden){rec.pause();video.pause()}else{rec.resume();video.play();awake()}};
+    document.addEventListener('visibilitychange',hide);
+    let shown=0,decoding=false;
+    await new Promise(r=>{(function step(){const t=video.currentTime,i=Math.min(frames.length-1,Math.floor(t*fps));
+      if(i!==shown&&!decoding){decoding=true;createImageBitmap(frames[i]).then(b=>{vctx.drawImage(b,0,0);b.close();shown=i;decoding=false})}
       if(t>=len||video.ended)r();else requestAnimationFrame(step)})()});
+    document.removeEventListener('visibilitychange',hide);
     rec.stop();video.pause();await done;
     result={blob:new Blob(chunks,{type}),name:'ki-anime.'+(type.startsWith('video/mp4')?'mp4':'webm')};
     $('vsave').hidden=false;vsay('Fertig. Tippe auf „Video speichern“.');
   }catch(e){vsay('Das hat nicht geklappt: '+(e&&e.message||e))}
-  unlock();
+  sleep();unlock();
 };
 $('vsave').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(result.blob);a.download=result.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)};
 $('save').onclick=()=>view.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='ki-anime.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)},'image/png');
