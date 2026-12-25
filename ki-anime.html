@@ -19,7 +19,11 @@ canvas{max-width:100%;height:auto;border-radius:12px;margin-top:12px;display:blo
 <main>
 <p><a href="index.html">← zurück zum ToonFilm Studio</a></p>
 <h1>KI-Anime für Fotos</h1>
-<p>Eine KI zeichnet dein Foto im Anime-Stil neu. Sie rechnet auf deinem Gerät, das Foto wird nicht hochgeladen. Beim ersten Mal werden KI-Dateien aus dem Internet geladen.</p>
+<p>Eine KI zeichnet dein Foto im Anime-Stil neu. Sie rechnet auf deinem Gerät, das Foto wird nicht hochgeladen. Die KI-Bibliothek wird aus dem Internet geladen.</p>
+<p><strong>1. Einmalig:</strong> <a href="https://github.com/TachibanaYoshino/AnimeGANv3/releases/download/v1.1.0/AnimeGANv3_Hayao_36.onnx">KI-Datei herunterladen</a> und dann hier auswählen. Die Seite merkt sie sich in diesem Browser.</p>
+<label class="btn">KI-Datei wählen<input type="file" id="model" hidden></label>
+<p id="modelStatus">Noch keine KI-Datei gewählt.</p>
+<p><strong>2.</strong> Foto wählen und umwandeln.</p>
 <p>KI-Modell: <a href="https://github.com/TachibanaYoshino/AnimeGANv3">AnimeGANv3</a>, nur für nicht-kommerzielle Nutzung.</p>
 <label>Größe <select id="size"><option value="384">klein (schnell)</option><option value="512" selected>mittel</option><option value="768">groß (langsam)</option></select></label><br>
 <label class="btn">Foto wählen<input type="file" id="file" accept="image/*" hidden></label>
@@ -31,9 +35,20 @@ canvas{max-width:100%;height:auto;border-radius:12px;margin-top:12px;display:blo
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-const PATH='/TachibanaYoshino/AnimeGANv3/master/deploy/AnimeGANv3_Hayao_36.onnx';
 const view=$('view'),ctx=view.getContext('2d',{willReadFrequently:true});
-let img=null,session=null;
+let img=null,session=null,model=null;
+const ready=()=>$('go').disabled=!(img&&model);
+// KI-Datei im Browser speichern, damit man sie nur einmal wählen muss
+function store(mode,fn){return new Promise((ok,no)=>{const o=indexedDB.open('ki-anime',1);
+  o.onupgradeneeded=()=>o.result.createObjectStore('f');o.onerror=()=>no(o.error);
+  o.onsuccess=()=>{const t=o.result.transaction('f',mode),r=fn(t.objectStore('f'));t.oncomplete=()=>ok(r.result);t.onerror=()=>no(t.error)}})}
+function setModel(m){model=m;session=null;$('modelStatus').textContent='KI-Datei bereit: '+m.name;ready()}
+store('readonly',s=>s.get('model')).then(m=>m&&!model&&setModel(m)).catch(()=>{});
+$('model').onchange=e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  if(!/\.onnx$/i.test(f.name)){$('modelStatus').textContent='Das ist nicht die KI-Datei. Sie endet auf .onnx.';return}
+  setModel(f);store('readwrite',s=>s.put(f,'model')).catch(()=>{});
+};
 const say=t=>$('status').textContent=t;
 function draw(){
   // Seiten auf Vielfache von 8 bringen, mindestens 256
@@ -44,7 +59,7 @@ function draw(){
 }
 $('file').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
-  try{img=await createImageBitmap(f);draw();$('go').disabled=false;$('save').hidden=true;say('Bereit.')}
+  try{img=await createImageBitmap(f);draw();ready();$('save').hidden=true;say(model?'Bereit.':'Jetzt fehlt noch die KI-Datei (Schritt 1).')}
   catch(err){say('Dieses Bild kann nicht gelesen werden. Bitte nimm ein JPG oder PNG.')}
 };
 $('size').onchange=()=>{if(img){draw();$('save').hidden=true}};
@@ -52,9 +67,7 @@ async function load(){
   if(!window.ort)throw new Error('KI-Bibliothek nicht geladen');
   ort.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
   ort.env.wasm.numThreads=1;
-  const r=await fetch('https://raw.githubusercontent.com'+PATH);
-  if(!r.ok)throw new Error('Modell nicht geladen ('+r.status+')');
-  return ort.InferenceSession.create(await r.arrayBuffer(),{executionProviders:['wasm']});
+  return ort.InferenceSession.create(await model.arrayBuffer(),{executionProviders:['wasm']});
 }
 async function run(px,w,h,nchw){
   const data=new Float32Array(w*h*3);
@@ -64,7 +77,7 @@ async function run(px,w,h,nchw){
   return out[session.outputNames[0]];
 }
 $('go').onclick=async()=>{
-  for(const id of ['go','file','size'])$(id).disabled=true;
+  for(const id of ['go','file','size','model'])$(id).disabled=true;
   try{
     draw();say('KI wird geladen …');
     session=session||await load();
@@ -79,7 +92,7 @@ $('go').onclick=async()=>{
     view.width=ow;view.height=oh;ctx.putImageData(res,0,0);
     $('save').hidden=false;say('Fertig.');
   }catch(e){say('Das hat nicht geklappt: '+(e&&e.message||e))}
-  for(const id of ['go','file','size'])$(id).disabled=false;
+  for(const id of ['go','file','size','model'])$(id).disabled=false;
 };
 $('save').onclick=()=>view.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='ki-anime.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)},'image/png');
 </script>
