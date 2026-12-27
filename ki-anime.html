@@ -44,6 +44,7 @@ canvas{max-width:100%;height:auto;border-radius:12px;margin-top:12px;display:blo
 <button class="btn" id="vstop" hidden>Abbrechen</button>
 <button class="btn" id="vmake" hidden>Video erstellen</button>
 <button class="btn" id="vsave" hidden>Video speichern</button>
+<div id="vprog" hidden><progress id="vbar" max="1" value="0" style="width:100%;height:18px;accent-color:#ffcf33"></progress><p id="vtime" style="margin:4px 0;font-weight:600"></p></div>
 <p id="vstatus" role="status">Wähle ein Video.</p>
 <canvas id="vview" hidden></canvas>
 </main>
@@ -129,8 +130,12 @@ $('go').onclick=async()=>{
 // ---------- Video ----------
 const vview=$('vview'),vctx=vview.getContext('2d',{willReadFrequently:true});
 const vsay=t=>$('vstatus').textContent=t;
+const clock=s=>{s=Math.max(0,Math.ceil(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s%60).padStart(2,'0')};
+// Leiste: Anteil 0..1, vergangene und verbleibende Sekunden (null = noch unbekannt)
+function progress(part,passed,left){$('vprog').hidden=false;$('vbar').value=part;
+  $('vtime').textContent=Math.floor(part*100)+' % · vergangen '+clock(passed)+' · '+(left==null?'Restzeit wird berechnet …':'noch etwa '+clock(left))}
 const wait=(el,ev)=>new Promise((ok,no)=>{el.addEventListener(ev,ok,{once:true});el.addEventListener('error',()=>no(new Error('Video kann nicht gelesen werden')),{once:true})});
-function reset(){frames=[];result=null;$('vmake').hidden=$('vsave').hidden=true}
+function reset(){$('vprog').hidden=true;frames=[];result=null;$('vmake').hidden=$('vsave').hidden=true}
 $('vfile').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   reset();video=null;audio=null;
@@ -142,6 +147,7 @@ $('vfile').onchange=async e=>{
   ready();
 };
 $('len').onchange=$('fps').onchange=()=>{reset();if(video)vsay('Bereit.')};
+let clock1=null;
 $('vgo').onclick=async()=>{
   lock();reset();stop=false;$('vstop').hidden=false;
   await awake();fps=+$('fps').value;
@@ -150,7 +156,9 @@ $('vgo').onclick=async()=>{
     video.pause();
     const dur=Math.min(+$('len').value,isFinite(video.duration)?video.duration:+$('len').value);
     const total=Math.max(1,Math.floor(dur*fps)),[w,h]=fit(video.videoWidth,video.videoHeight),start=Date.now();
-    vsay('Bild 1 von '+total+' …');
+    vsay('Schritt 1 von 2: Bild 1 von '+total+' …');
+    let done=0;const show=()=>{const passed=(Date.now()-start)/1000;progress(done/total,passed,done?passed/done*(total-done):null)};
+    show();clock1=setInterval(show,1000);
     for(let i=0;i<total&&!stop;i++){
       const t=(i+.5)/fps;
       if(Math.abs(video.currentTime-t)>.001){const p=wait(video,'seeked');video.currentTime=t;await p}
@@ -160,14 +168,14 @@ $('vgo').onclick=async()=>{
       const jpg=await new Promise(r=>vview.toBlob(r,'image/jpeg',.9));
       if(!jpg)throw new Error('Speicher voll. Bitte eine kürzere Länge wählen.');
       frames.push(jpg);
-      const left=Math.ceil((Date.now()-start)/(i+1)*(total-i-1)/1000);
-      vsay('Bild '+(i+1)+' von '+total+(left?' – noch etwa '+(left>5400?'über '+Math.floor(left/3600)+' Stunden':left>90?Math.ceil(left/60)+' Minuten':left+' Sekunden'):''));
+      done=i+1;show();
+      vsay('Schritt 1 von 2: Bild '+done+' von '+total);
       await tick();
     }
     if(stop){reset();vsay('Abgebrochen.')}
     else{$('vmake').hidden=false;vsay('Alle Bilder fertig. Tippe auf „Video erstellen“.')}
   }catch(e){reset();vsay('Das hat nicht geklappt: '+(e&&e.message||e))}
-  sleep();
+  clearInterval(clock1);sleep();
   $('vstop').hidden=true;unlock();
 };
 $('vstop').onclick=()=>{stop=true};
@@ -186,18 +194,19 @@ $('vmake').onclick=async()=>{
     const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:3e6}),chunks=[];
     rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
     const done=new Promise(r=>rec.onstop=r);
-    rec.start();vsay('Video wird zusammengesetzt … Seite offen lassen.');
+    rec.start();vsay('Schritt 2 von 2: Video wird zusammengesetzt … Seite offen lassen.');progress(0,0,len);
     // Beim Wechsel der App anhalten, danach weiterlaufen
     const hide=()=>{if(document.hidden){rec.pause();video.pause()}else{rec.resume();video.play();awake()}};
     document.addEventListener('visibilitychange',hide);
     let shown=0,decoding=false;
     await new Promise(r=>{(function step(){const t=video.currentTime,i=Math.min(frames.length-1,Math.floor(t*fps));
       if(i!==shown&&!decoding){decoding=true;createImageBitmap(frames[i]).then(b=>{vctx.drawImage(b,0,0);b.close();shown=i;decoding=false})}
+      progress(Math.min(1,t/len),Math.min(t,len),len-t);
       if(t>=len||video.ended)r();else requestAnimationFrame(step)})()});
     document.removeEventListener('visibilitychange',hide);
     rec.stop();video.pause();await done;
     result={blob:new Blob(chunks,{type}),name:'ki-anime.'+(type.startsWith('video/mp4')?'mp4':'webm')};
-    $('vsave').hidden=false;vsay('Fertig. Tippe auf „Video speichern“.');
+    $('vsave').hidden=false;progress(1,len,0);vsay('Fertig. Tippe auf „Video speichern“.');
   }catch(e){vsay('Das hat nicht geklappt: '+(e&&e.message||e))}
   sleep();unlock();
 };
