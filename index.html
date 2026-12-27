@@ -103,7 +103,7 @@ progress{width:100%;accent-color:var(--hot)}
 
 <script>
 const $=id=>document.getElementById(id);
-const NAMES=['Original','Comic','Anime','Bleistift','Ölgemälde','Pop-Art','Noir','Neon','Pixel-Art','Aquarell','Manga','VHS','Skizze','Zeichentrick','Cyberpunk','Comic-Mix','Gangster-Poster','Bausteine','Anime-Kinofilm'];
+const NAMES=['Original','Comic','Anime','Bleistift','Ölgemälde','Pop-Art','Noir','Neon','Pixel-Art','Aquarell','Manga','VHS','Skizze','Zeichentrick','Cyberpunk','Comic-Mix','Gangster-Poster','Bausteine','Anime-Kinofilm','3D-Märchen','Cinematic','Gruselcomic'];
 let mode=1;
 const view=$('view'),gl=view.getContext('webgl',{preserveDrawingBuffer:true});
 const video=document.createElement('video');video.playsInline=true;video.loop=true;
@@ -175,6 +175,22 @@ float e=max(G(.8*u1),G(1.4*u1)*.8);c=mix(c,c*vec3(.18,.13,.24),smoothstep(.28,.6
 vec3 gw=vec3(0);for(int x=-2;x<=2;x++)for(int y=-2;y<=2;y++){vec3 p=S(vec2(x,y)*6.);gw+=p*smoothstep(.62,.95,L(p))*exp(-float(x*x+y*y)*.25);}
 c=1.-(1.-clamp(c,0.,1.))*(1.-clamp(gw/9.*.45*u2,0.,1.));
 float d=distance(uv,vec2(.5));c*=1.-d*d*.25;}
+if(mode==19){vec3 sum=vec3(0);float w=0.;for(int x=-3;x<=3;x++)for(int y=-3;y<=3;y++){vec3 q=S(vec2(x,y)*1.5*u1);vec3 df=q-o;float g=exp(-dot(df,df)*30.-float(x*x+y*y)*.1);sum+=q*g;w+=g;}
+vec3 f=sum/w;float l=L(f);vec3 gw=vec3(0);for(int x=-2;x<=2;x++)for(int y=-2;y<=2;y++)gw+=S(vec2(x,y)*7.);gw/=25.;
+c=f+(f-gw)*.35*k;c=clamp(c,0.,1.);c=mix(c,c*c*(3.-2.*c),.45*k);c=sat(c,1.+.45*k*u3);
+c=1.-(1.-c)*(1.-gw*gw*.35*u2*k);c+=vec3(.05,.02,-.02)*smoothstep(.3,.8,l)*k+vec3(-.01,0.,.04)*(1.-smoothstep(.1,.5,l))*k;
+c+=vec3(1.,.82,.62)*pow(clamp(L(S(vec2(-3,3)))*-1.+L(f),0.,1.),1.5)*.5*u2*k;}
+if(mode==20){float l=L(o);vec3 g=mix(o,o*vec3(.72,1.,1.14),(1.-smoothstep(.1,.55,l)));g=mix(g,g*vec3(1.16,1.02,.82),smoothstep(.45,.85,l));c=mix(o,g,min(1.,k*u1));
+c=clamp(c,0.,1.);c=mix(c,c*c*(3.-2.*c),.7*k);c=sat(c,1.-.15*k);c=c*(1.-.04*k)+.025*k;
+vec3 h=vec3(0);for(int x=-2;x<=2;x++)for(int y=-2;y<=2;y++){vec3 q=S(vec2(x,y)*8.);h+=q*smoothstep(.65,.95,L(q));}c+=h/25.*vec3(1.,.45,.25)*.5*k;
+float d=distance(uv,vec2(.5));c*=1.-d*d*.9*k;c+=(R(uv*900.+fract(T))-.5)*.07*u2*k;
+float asp=px.y/px.x;float bar=max(0.,(1.-asp/2.39)*.5)*u3;if(uv.y<bar||uv.y>1.-bar)c=vec3(0);}
+if(mode==21){vec3 f=smoothC(1.5);float l=L(f);vec3 g=mix(vec3(.09,.03,.14),vec3(.62,.72,.48),smoothstep(.1,.75,l));g=mix(g,vec3(.93,.92,.8),smoothstep(.72,.95,l));
+float red=smoothstep(.12,.35,f.r-max(f.g,f.b));g=mix(g,vec3(.72,.02,.04),red);c=mix(f,g,k);
+vec2 p=uv/px;float j=N(p/8.)*4.;float h1=1.-smoothstep(.6,1.9,abs(mod(p.x+p.y+j,7.)-3.5));float h2=1.-smoothstep(.6,1.9,abs(mod(p.x-p.y+j,7.)-3.5));
+c*=1.-clamp((h1*(1.-smoothstep(.28,.55,l))+h2*(1.-smoothstep(.12,.3,l)))*.8*u2,0.,1.)*k;
+float e=max(G(1.1*u1),G(2.4*u1)*.8);c=mix(c,vec3(.02,0.,.03),smoothstep(.3,.65,e));
+float d=distance(uv,vec2(.5));c*=1.-clamp(d*d*1.7*u3*k*(1.+.12*sin(T*9.)),0.,1.);c*=.93+.14*N(p/3.);}
 c=(sat(c,satu)-.5)*con+.5+bri;
 vec3 ax=vec3(.57735);c=c*cos(hue)+cross(ax,c)*sin(hue)+ax*dot(ax,c)*(1.-cos(hue));
 gl_FragColor=vec4(uv.x<split?o:clamp(c,0.,1.),1.);}`;
@@ -201,7 +217,10 @@ const SPEC=[[],
 [K,['u1','Farbanteil',0,100,75],M('u2','Rasterpunkte'),M('u3','Konturdicke')],
 [K,M('u1','Konturdicke'),M('u2','Farbstufen'),M('u3','Wärme')],
 [['k','Noppenrelief',0,100,70],['u1','Steingröße',0,100,30],M('u2','Farbstufen'),M('u3','Plastikglanz'),['fps','Bilder pro Sekunde',6,30,15]],
-[['k','Cel-Schattierung',0,100,75],M('u1','Linienstärke'),M('u2','Leuchteffekt'),M('u3','Farbbrillanz')]];
+[['k','Cel-Schattierung',0,100,75],M('u1','Linienstärke'),M('u2','Leuchteffekt'),M('u3','Farbbrillanz')],
+[K,M('u1','Weichheit'),M('u2','Glanzlicht'),M('u3','Farbfreude')],
+[K,M('u1','Kinofarben'),M('u2','Filmkorn'),['u3','Kinobalken',0,100,100]],
+[K,M('u1','Tuschelinien'),M('u2','Schraffur'),M('u3','Dunkle Ränder')]];
 const COMMON=[['bri','Helligkeit',0,100,50],['con','Kontrast',0,100,50],['satu','Sättigung',0,100,50],['hue','Farbton',0,100,50]];
 // Manga läuft ohne Regler; Noir ist schwarz-weiß und braucht keine Farbregler
 const specs=i=>i===10?[]:[...SPEC[i],...(i===6?COMMON.slice(0,2):COMMON)];
@@ -213,6 +232,7 @@ function uniform(n){const v=mode===10?undefined:set[mode][n];
  if(SK.includes(n))return (v??0)/100;
  if(n==='u3'&&mode===1)return v/100;
  if(n==='u1'&&mode===15)return v/100;
+ if(n==='u3'&&mode===20)return v/100;
  if(n==='bri')return (v-50)/150;
  if(n==='hue')return (v-50)/50*Math.PI;
  if(n==='satu')return v/50;
