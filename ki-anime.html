@@ -31,6 +31,14 @@ canvas{max-width:100%;height:auto;border-radius:12px;margin-top:12px;display:blo
 <p>KI-Modell: <a href="https://github.com/TachibanaYoshino/AnimeGANv3">AnimeGANv3</a>, nur für nicht-kommerzielle Nutzung.</p>
 <label>Größe <select id="size"><option value="384">klein (schnell)</option><option value="512" selected>mittel</option><option value="768">groß (langsam)</option></select></label><br>
 <label class="btn">Foto wählen<input type="file" id="file" accept="image/*" hidden></label>
+<fieldset style="border:2px solid #37324f;border-radius:12px;margin:10px 0"><legend>Feineinstellung (für Foto und Video)</legend>
+<div id="fine" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px">
+<label>KI-Stärke <input type="range" id="mix" min="0" max="100" value="100" style="width:100%"></label>
+<label>Helligkeit <input type="range" id="bri" min="50" max="150" value="100" style="width:100%"></label>
+<label>Kontrast <input type="range" id="con" min="50" max="150" value="100" style="width:100%"></label>
+<label>Sättigung <input type="range" id="sat" min="0" max="200" value="100" style="width:100%"></label>
+<label>Farbton <input type="range" id="hue" min="-180" max="180" value="0" style="width:100%"></label>
+</div><button class="btn" id="fineReset" type="button">Regler zurücksetzen</button></fieldset>
 <button class="btn" id="go" disabled>In Anime umwandeln</button>
 <button class="btn" id="save" hidden>Bild speichern</button>
 <p id="status" role="status">Wähle zuerst ein Foto.</p>
@@ -55,7 +63,7 @@ const view=$('view'),ctx=view.getContext('2d',{willReadFrequently:true});
 let img=null,session=null,model=null;
 const models={},KEY={Hayao:'model',Shinkai:'Shinkai','Porträt-Skizze':'sketch','Eigenes Modell':'own'};
 let video=null,frames=[],stop=false,result=null,busy=false,audio=null;
-let fps=8,wake=null;const IDS=['go','file','size','model','style','vgo','vfile','len','fps','vmake'];
+let fps=8,wake=null;const IDS=['go','file','size','model','style','mix','bri','con','sat','hue','fineReset','vgo','vfile','len','fps','vmake'];
 const awake=async()=>{try{wake=await navigator.wakeLock.request('screen')}catch(e){}};
 const sleep=()=>{if(wake)wake.release().catch(()=>{});wake=null};
 const ready=()=>{if(busy)return;for(const id of IDS)$(id).disabled=false;$('go').disabled=!(img&&model);$('vgo').disabled=!(video&&model)};
@@ -83,7 +91,16 @@ $('model').onchange=e=>{
   store('readwrite',s=>s.put(f,KEY[name])).catch(()=>{});
 };
 const say=t=>$('status').textContent=t;
-function draw(){
+let photo=null,photoSrc=null,vFirst=null,vOrig=null;
+function compose(c,ai,orig){
+  const w=c.canvas.width,h=c.canvas.height,mix=$('mix').value/100;
+  c.save();
+  c.filter=`brightness(${$('bri').value}%) contrast(${$('con').value}%) saturate(${$('sat').value}%) hue-rotate(${$('hue').value}deg)`;
+  if(mix<1&&orig){c.drawImage(orig,0,0,w,h);c.globalAlpha=mix}
+  c.drawImage(ai,0,0,w,h);c.restore();
+}
+function copy(el,w,h){const k=document.createElement('canvas');k.width=w;k.height=h;k.getContext('2d').drawImage(el,0,0,w,h);return k}
+function draw(){photo=null;
   [view.width,view.height]=fit(img.width,img.height);
   ctx.drawImage(img,0,0,view.width,view.height);view.hidden=false;
 }
@@ -122,7 +139,8 @@ $('go').onclick=async()=>{
     session=session||await load();
     say('Die KI zeichnet … das kann eine Weile dauern. Seite offen lassen.');await tick();
     const res=await convert(ctx.getImageData(0,0,view.width,view.height));
-    view.width=res.width;view.height=res.height;ctx.putImageData(res,0,0);
+    photoSrc=copy(view,view.width,view.height);
+    photo=await createImageBitmap(res);view.width=res.width;view.height=res.height;compose(ctx,photo,photoSrc);
     $('save').hidden=false;say('Fertig.');
   }catch(e){say('Das hat nicht geklappt: '+(e&&e.message||e))}
   unlock();
@@ -135,7 +153,7 @@ const clock=s=>{s=Math.max(0,Math.ceil(s));const h=Math.floor(s/3600),m=Math.flo
 function progress(part,passed,left){$('vprog').hidden=false;$('vbar').value=part;
   $('vtime').textContent=Math.floor(part*100)+' % · vergangen '+clock(passed)+' · '+(left==null?'Restzeit wird berechnet …':'noch etwa '+clock(left))}
 const wait=(el,ev)=>new Promise((ok,no)=>{el.addEventListener(ev,ok,{once:true});el.addEventListener('error',()=>no(new Error('Video kann nicht gelesen werden')),{once:true})});
-function reset(){$('vprog').hidden=true;frames=[];result=null;$('vmake').hidden=$('vsave').hidden=true}
+function reset(){vFirst=vOrig=null;$('vprog').hidden=true;frames=[];result=null;$('vmake').hidden=$('vsave').hidden=true}
 $('vfile').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   reset();video=null;audio=null;
@@ -168,6 +186,7 @@ $('vgo').onclick=async()=>{
       const jpg=await new Promise(r=>vview.toBlob(r,'image/jpeg',.9));
       if(!jpg)throw new Error('Speicher voll. Bitte eine kürzere Länge wählen.');
       frames.push(jpg);
+      if(i===0){vFirst=await createImageBitmap(jpg);vOrig=copy(video,vview.width,vview.height)}
       done=i+1;show();
       vsay('Schritt 1 von 2: Bild '+done+' von '+total);
       await tick();
@@ -186,7 +205,7 @@ $('vmake').onclick=async()=>{
     if(!audio){const c=new (window.AudioContext||window.webkitAudioContext)(),d=c.createMediaStreamDestination();c.createMediaElementSource(video).connect(d);audio={c,d}}
     audio.c.resume();
     const len=frames.length/fps,first=await createImageBitmap(frames[0]);
-    vview.width=first.width;vview.height=first.height;vctx.drawImage(first,0,0);first.close();
+    vview.width=first.width;vview.height=first.height;compose(vctx,first,video);
     await awake();
     video.currentTime=0;await video.play();
     const stream=vview.captureStream(30);audio.d.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
@@ -198,18 +217,29 @@ $('vmake').onclick=async()=>{
     // Beim Wechsel der App anhalten, danach weiterlaufen
     const hide=()=>{if(document.hidden){rec.pause();video.pause()}else{rec.resume();video.play();awake()}};
     document.addEventListener('visibilitychange',hide);
-    let shown=0,decoding=false;
+    let shown=0,decoding=false,current=first;
     await new Promise(r=>{(function step(){const t=video.currentTime,i=Math.min(frames.length-1,Math.floor(t*fps));
-      if(i!==shown&&!decoding){decoding=true;createImageBitmap(frames[i]).then(b=>{vctx.drawImage(b,0,0);b.close();shown=i;decoding=false})}
+      if(i!==shown&&!decoding){decoding=true;createImageBitmap(frames[i]).then(b=>{current.close();current=b;shown=i;decoding=false})}
+      compose(vctx,current,video);
       progress(Math.min(1,t/len),Math.min(t,len),len-t);
       if(t>=len||video.ended)r();else requestAnimationFrame(step)})()});
-    document.removeEventListener('visibilitychange',hide);
+    document.removeEventListener('visibilitychange',hide);current.close();
     rec.stop();video.pause();await done;
     result={blob:new Blob(chunks,{type}),name:'ki-anime.'+(type.startsWith('video/mp4')?'mp4':'webm')};
     $('vsave').hidden=false;progress(1,len,0);vsay('Fertig. Tippe auf „Video speichern“.');
   }catch(e){vsay('Das hat nicht geklappt: '+(e&&e.message||e))}
   sleep();unlock();
 };
+// Regler wirken sofort auf Foto und Video-Vorschau
+function refine(){
+  if(busy)return;
+  if(photo)compose(ctx,photo,photoSrc);
+  if(vFirst){compose(vctx,vFirst,vOrig);
+    if(result){result=null;$('vsave').hidden=true;$('vprog').hidden=true;vsay('Regler geändert. Tippe noch einmal auf „Video erstellen“.')}}
+}
+const SLIDERS=['mix','bri','con','sat','hue'];
+for(const id of SLIDERS)$(id).oninput=refine;
+$('fineReset').onclick=()=>{for(const id of SLIDERS)$(id).value=$(id).defaultValue;refine()};
 $('vsave').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(result.blob);a.download=result.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)};
 $('save').onclick=()=>view.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='ki-anime.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)},'image/png');
 </script>
