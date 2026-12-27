@@ -22,8 +22,10 @@ canvas{max-width:100%;height:auto;border-radius:12px;margin-top:12px;display:blo
 <p>Eine KI zeichnet dein Foto oder kurzes Video im Anime-Stil neu. Sie rechnet auf deinem Gerät, nichts wird hochgeladen. Die KI-Bibliothek wird aus dem Internet geladen.</p>
 <p><strong>1. Einmalig:</strong> <a href="https://github.com/TachibanaYoshino/AnimeGANv3/releases/download/v1.1.0/AnimeGANv3_Hayao_36.onnx">KI-Datei herunterladen</a> und dann hier auswählen. Die Seite merkt sie sich in diesem Browser.</p>
 <a href="https://github.com/TachibanaYoshino/AnimeGANv3/releases/download/v1.1.0/AnimeGANv3_Shinkai_37.onnx">Zweiten Stil „Shinkai“ herunterladen</a><br>
+<a href="https://huggingface.co/public-data/AnimeGANv3-portrait-sketch/resolve/main/AnimeGANv3_PortraitSketch_25.onnx">„Porträt-Skizze“ herunterladen</a><br>
+<span>Porträt-Stile wirken am besten, wenn das Gesicht das Foto fast ausfüllt. Schneide es vorher in deiner Galerie zu.</span><br>
 <label class="btn">KI-Datei wählen<input type="file" id="model" hidden></label>
-<label>Stil <select id="style"><option>Hayao</option><option>Shinkai</option></select></label>
+<label>Stil <select id="style"><option>Hayao</option><option>Shinkai</option><option>Porträt-Skizze</option><option>Eigenes Modell</option></select></label>
 <p id="modelStatus">Noch keine KI-Datei gewählt.</p>
 <p><strong>2.</strong> Foto wählen und umwandeln.</p>
 <p>KI-Modell: <a href="https://github.com/TachibanaYoshino/AnimeGANv3">AnimeGANv3</a>, nur für nicht-kommerzielle Nutzung.</p>
@@ -50,7 +52,7 @@ canvas{max-width:100%;height:auto;border-radius:12px;margin-top:12px;display:blo
 const $=id=>document.getElementById(id);
 const view=$('view'),ctx=view.getContext('2d',{willReadFrequently:true});
 let img=null,session=null,model=null;
-const models={},KEY={Hayao:'model',Shinkai:'Shinkai'};
+const models={},KEY={Hayao:'model',Shinkai:'Shinkai','Porträt-Skizze':'sketch','Eigenes Modell':'own'};
 let video=null,frames=[],stop=false,result=null,busy=false,audio=null;
 let fps=8,wake=null;const IDS=['go','file','size','model','style','vgo','vfile','len','fps','vmake'];
 const awake=async()=>{try{wake=await navigator.wakeLock.request('screen')}catch(e){}};
@@ -60,7 +62,8 @@ const lock=()=>{busy=true;for(const id of IDS)$(id).disabled=true};
 const unlock=()=>{busy=false;ready()};
 // Seiten: Vielfache von 8, kurze Seite mindestens 256, Seitenverhältnis bleibt
 function fit(w,h){let s=Math.min(1,+$('size').value/Math.max(w,h));s=Math.max(s,256/Math.min(w,h));
-  return [Math.floor(w*s/8)*8,Math.floor(h*s/8)*8]}
+  const m=$('style').value==='Porträt-Skizze'?32:8;
+  return [Math.floor(w*s/m)*m,Math.floor(h*s/m)*m]}
 // KI-Datei im Browser speichern, damit man sie nur einmal wählen muss
 function store(mode,fn){return new Promise((ok,no)=>{const o=indexedDB.open('ki-anime',1);
   o.onupgradeneeded=()=>o.result.createObjectStore('f');o.onerror=()=>no(o.error);
@@ -69,12 +72,12 @@ function store(mode,fn){return new Promise((ok,no)=>{const o=indexedDB.open('ki-
 function use(){const name=$('style').value;model=models[name]||null;session=null;
   $('modelStatus').textContent=model?'Stil '+name+' bereit: '+model.name:'Für '+name+' fehlt noch die KI-Datei.';ready()}
 for(const name in KEY)store('readonly',s=>s.get(KEY[name])).then(m=>{if(m&&!models[name]){models[name]=m;
-  if(name==='Shinkai'&&!models.Hayao)$('style').value=name;if(!busy)use()}}).catch(()=>{});
+  if(!models.Hayao)$('style').value=name;if(!busy)use()}}).catch(()=>{});
 $('style').onchange=()=>{reset();$('save').hidden=true;if(img)draw();use()};
 $('model').onchange=e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   if(!/\.onnx$/i.test(f.name)){$('modelStatus').textContent='Das ist nicht die KI-Datei. Sie endet auf .onnx.';return}
-  const name=/shinkai/i.test(f.name)?'Shinkai':'Hayao';
+  const name=/sketch_?25|portraitsketch/i.test(f.name)?'Porträt-Skizze':/shinkai/i.test(f.name)?'Shinkai':/hayao/i.test(f.name)?'Hayao':'Eigenes Modell';
   models[name]=f;$('style').value=name;reset();use();
   store('readwrite',s=>s.put(f,KEY[name])).catch(()=>{});
 };
