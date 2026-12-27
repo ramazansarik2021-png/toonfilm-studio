@@ -236,9 +236,22 @@ const SPEC=[[],
 [['k','Linienstärke',0,100,60],M('u1','Strichbreite'),['u2','Schattierung',0,100,55],['u3','Papierton',0,100,35]]];
 const COMMON=[['bri','Helligkeit',0,100,50],['con','Kontrast',0,100,50],['satu','Sättigung',0,100,50],['hue','Farbton',0,100,50]];
 // Manga läuft ohne Regler; Noir ist schwarz-weiß und braucht keine Farbregler
-const specs=i=>i===10?[]:[...SPEC[i],...(i===6?COMMON.slice(0,2):COMMON)];
+let specs=i=>i===10?[]:[...SPEC[i],...(i===6?COMMON.slice(0,2):COMMON)];
+const START={
+'Comic':{k:55,u1:88,u2:40,u3:90},'Anime':{k:70,u2:40,u3:45},'Bleistift':{k:60,u1:40,u2:30,u3:30},
+'Ölgemälde':{k:65,u1:32,u2:62,con:54},'Pop-Art':{u1:35,u2:45},'Noir':{k:60,u1:40,u2:35,bri:54},
+'Neon':{k:65,u1:45,u3:65},'Pixel-Art':{k:50,u1:8,u2:80},'Aquarell':{k:55,u1:25,u2:25,u3:35,con:56,satu:56},
+'VHS':{k:50,u1:45,u2:45,u3:40},'Skizze':{lw:11,det:65,dk:95,ht:30,paper:30},
+'Zeichentrick':{k:60,u1:40,u2:75,bri:56},'Cyberpunk':{k:60,u1:45,u2:25,u3:30},
+'Comic-Mix':{k:60,u1:85,u2:35,u3:42,bri:53},'Gangster-Poster':{k:60,u1:42,u2:68,bri:54},
+'Bausteine':{u1:0,u2:75,u3:40},'Anime-Kinofilm':{k:65,u1:40,u2:45,bri:53},
+'3D-Märchen':{k:60,u1:55,u3:45},'Cinematic':{k:65,u2:35,u3:70,bri:55},
+'Gruselcomic':{k:65,u1:45,u2:35,u3:28,bri:60},'Porträt-Skizze':{k:65,u1:45,u2:50,u3:30}};
+const baseSpecs=specs;
+specs=i=>baseSpecs(i).map(x=>{const v=START[NAMES[i]]?.[x[0]];return v===undefined?x:[x[0],x[1],x[2],x[3],v]});
 const set=NAMES.map((n,i)=>Object.fromEntries(specs(i).map(x=>[x[0],x[4]])));
-function uniform(n){const v=mode===10?undefined:set[mode][n];
+function uniform(n){
+ if(set[mode][n]===undefined){if(n==='satu')return 1;if(n==='hue'||n==='bri')return 0}const v=mode===10?undefined:set[mode][n];
  if(mode===10&&(n==='bri'||n==='hue'))return 0;
  if(mode===10&&(n==='con'||n==='satu'))return 1;
  if(n==='lw')return (v??12)/10;
