@@ -128,7 +128,7 @@ float R(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float N(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(R(i),R(i+vec2(1,0)),f.x),mix(R(i+vec2(0,1)),R(i+vec2(1,1)),f.x),f.y);}
 float G(float r){float a=L(S(vec2(-r,-r))),b=L(S(vec2(0,-r))),c=L(S(vec2(r,-r))),d=L(S(vec2(-r,0))),f=L(S(vec2(r,0))),g=L(S(vec2(-r,r))),h=L(S(vec2(0,r))),i=L(S(vec2(r,r)));return length(vec2(c+2.*f+i-a-2.*d-g,g+2.*h+i-a-2.*b-c));}
 void main(){vec3 o=S(vec2(0)),c=o;
-if(mode==1){c=smoothC(1.5);float n=max(2.,floor((7.-4.*k)*u1+.5));c=sat(floor(c*n+.5)/n,1.+.6*k);c*=1.-smoothstep(.55-.3*k,.8-.3*k,G(u2))*min(1.,u3);}
+if(mode==1){c=smoothC(1.5);float n=max(2.,floor((7.-4.*k)*u1+.5));float l=max(L(c),.001);float v=l*n;float q=(floor(v)+smoothstep(.4,.6,fract(v))+.25)/n;c=sat(clamp(c*(q/l),0.,1.),1.+.4*k);c*=1.-smoothstep(.55-.3*k,.8-.3*k,G(u2))*min(1.,u3);}
 else if(mode==2){c=smoothC(2.*u1);float l=L(c);float z=l>.65?1.12:(l>.35?1.:.78);z=1.+(z-1.)*u3;c=sat(c*mix(1.,z,k),1.+.5*k);c=mix(c,vec3(1.),.08*k);c=mix(c,vec3(.12,.08,.2),smoothstep(.45,.85,G(u2))*(.4+.6*k));}
 else if(mode==3){float e=G(u1);float p=1.-clamp(e*(1.+2.*k)*u2,0.,1.);float h=step(.5,fract((gl_FragCoord.x+gl_FragCoord.y)/6.));float sh=(1.-smoothstep(.15,.6,L(o)))*h*.5*k*u3;c=vec3(p-sh)*vec3(.98,.96,.92);}
 else if(mode==4){c=sat(oil((.5+k)*u1),(1.+.35*k)*u2);}
@@ -392,9 +392,12 @@ function keepFavs(){try{localStorage.setItem('toonfilm-favs',JSON.stringify(favs
 $('favAdd').onclick=()=>{favs.push({name:NAMES[mode],values:{...set[mode]}});keepFavs()};
 function resetResult(){result=null;$('save').hidden=true;$('bar').hidden=true}
 function busy(on){for(const id of ['setStart','setEnd','trimReset','previewBtn','quality','export','demoBtn','file','play','seek','shot'])$(id).disabled=on||(id==='seek'&&useDemo);$('cancel').hidden=!on;$('bar').hidden=!on}
+let wake=null;
+async function awake(){try{wake=await navigator.wakeLock.request('screen');if(!rec&&$('cancel').hidden)asleep()}catch(e){}}
+function asleep(){if(wake)wake.release().catch(()=>{});wake=null}
 $('export').onclick=async()=>{
  if(!gl||!window.MediaRecorder||!view.captureStream){$('status').textContent='Dein Browser kann keine Videos aufnehmen. Bitte nutze Chrome, Edge oder Firefox.';return}
- resetResult();cancelled=false;busy(true);$('status').textContent='Wird umgewandelt …';
+ resetResult();cancelled=false;busy(true);$('status').textContent='Wird umgewandelt …';awake();
  try{
   if(!useDemo){audio();video.pause();video.loop=false;if(Math.abs(video.currentTime-from)>.01){await new Promise(r=>{video.onseeked=r;video.currentTime=from});video.onseeked=null}}
   render();
@@ -404,7 +407,7 @@ $('export').onclick=async()=>{
   const chunks=[];const r=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:$('quality').value==='1920'?14e6:8e6});
   r.ondataavailable=e=>e.data.size&&chunks.push(e.data);
   r.onstop=()=>{
-   rec=null;busy(false);video.loop=true;video.onended=null;
+   rec=null;busy(false);asleep();video.loop=true;video.onended=null;
    if(cancelled){$('status').textContent='Abgebrochen.';return}
    const ext=type&&type.startsWith('video/mp4')?'mp4':'webm';
    result={blob:new Blob(chunks,{type}),file:name+'-'+NAMES[mode].toLowerCase().replace('ö','oe')+'.'+ext};
@@ -412,12 +415,12 @@ $('export').onclick=async()=>{
   };
   r.start(1000);rec=r;recStart=demoT;demoRun=true;
   if(!useDemo){video.onended=()=>r.state!=='inactive'&&r.stop();await video.play()}
- }catch(e){cancelled=true;if(rec)rec.stop();else busy(false);$('status').textContent='Die Umwandlung konnte nicht starten. Bitte versuche es erneut.'}
+ }catch(e){cancelled=true;if(rec)rec.stop();else{busy(false);asleep()}$('status').textContent='Die Umwandlung konnte nicht starten. Bitte versuche es erneut.'}
 };
 $('cancel').onclick=()=>{cancelled=true;if(rec){rec.stop();video.pause();$('play').textContent='Abspielen'}};
 document.addEventListener('visibilitychange',()=>{
  if(!rec)return;
- if(document.hidden){rec.pause();video.pause()}else{rec.resume();if(!useDemo)video.play();last=performance.now()}
+ if(document.hidden){rec.pause();video.pause()}else{awake();rec.resume();if(!useDemo)video.play();last=performance.now()}
 });
 $('save').onclick=()=>result&&save(result.blob,result.file);
 $('shot').onclick=()=>{render();view.toBlob(b=>b&&save(b,name+'-bild.png'),'image/png')};
