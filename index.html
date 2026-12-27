@@ -59,6 +59,9 @@ progress{width:100%;accent-color:var(--hot)}
 <h2>2. Stil wählen</h2>
 <div id="stage"><canvas id="view" width="960" height="540" aria-label="Vorschau"></canvas></div>
 <div class="row" id="filters"></div>
+<div class="row" style="margin-bottom:12px"><button id="previewBtn">Stil-Vorschau</button><button id="favAdd">★ Favorit speichern</button></div>
+<div id="previews" hidden style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-bottom:14px"></div>
+<div class="row" id="favs" style="margin-bottom:12px"></div>
 <p id="fineTitle"></p>
 <div class="row" id="fine" style="margin-bottom:12px"></div>
 <div class="row">
@@ -70,6 +73,7 @@ progress{width:100%;accent-color:var(--hot)}
 <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position im Video" style="flex:1" disabled>
 <span id="time">Demo</span>
 </div>
+<div class="row" id="trim" hidden style="margin-top:12px"><button id="setStart">Start hier</button><button id="setEnd">Ende hier</button><button id="trimReset">Ganzes Video</button><span id="trimInfo" role="status">Ausschnitt: ganzes Video</span></div>
 </section>
 
 <section>
@@ -287,7 +291,9 @@ const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 function loop(now){
  const dt=Math.min(.1,(now-last)/1000);last=now;
  if(useDemo){if(demoRun)demoT+=dt;drawDemo(demoT);if(rec){const p=(demoT-recStart)/8;$('bar').value=p;if(p>=1)rec.stop()}}
- else if(video.duration){const d=video.duration;if(isFinite(d)){$('seek').value=video.currentTime/d*1000;if(rec)$('bar').value=video.currentTime/d}$('time').textContent=fmt(video.currentTime)+(isFinite(d)?' / '+fmt(d):'')}
+ else if(video.duration){const d=video.duration;if(isFinite(d)){$('seek').value=video.currentTime/d*1000}if(rec){const end=to??d;if(isFinite(end))$('bar').value=(video.currentTime-from)/(end-from)}
+  if(to!=null&&video.currentTime>=to){if(rec){if(rec.state==='recording'){rec.stop();video.pause();$('play').textContent='Abspielen'}}else if(!video.paused)video.currentTime=from}
+  if(to!=null&&!rec&&!video.paused&&video.currentTime<from-.3)video.currentTime=from;$('time').textContent=fmt(video.currentTime)+(isFinite(d)?' / '+fmt(d):'')}
  render();requestAnimationFrame(loop)
 }
 
@@ -303,12 +309,12 @@ function load(f){
  if(!f||rec)return;
  if(url)URL.revokeObjectURL(url);
  url=URL.createObjectURL(f);name=f.name.replace(/\.[^.]+$/,'');useDemo=false;video.src=url;video.loop=true;
- audio();resetResult();
+ audio();resetResult();clearTrim();$('trim').hidden=false;$('previews').hidden=true;
  video.play().catch(()=>{}).then(()=>$('play').textContent=video.paused?'Abspielen':'Pause');
  $('seek').disabled=false;$('srcInfo').textContent='Geladen: '+f.name;
 }
 video.onerror=()=>{if(!useDemo){$('srcInfo').textContent='Dieses Format kann dein Browser nicht abspielen. Bitte nimm MP4 (H.264) oder WebM.';showDemo(true)}};
-function showDemo(keepText){if(rec)return;video.pause();useDemo=true;demoRun=true;name='demo';resetResult();$('play').textContent='Pause';$('seek').disabled=true;$('time').textContent='Demo';if(keepText!==true)$('srcInfo').textContent='Gerade läuft die Demo-Szene.'}
+function showDemo(keepText){if(rec)return;video.pause();useDemo=true;$('trim').hidden=true;$('previews').hidden=true;demoRun=true;name='demo';resetResult();$('play').textContent='Pause';$('seek').disabled=true;$('time').textContent='Demo';if(keepText!==true)$('srcInfo').textContent='Gerade läuft die Demo-Szene.'}
 $('file').onchange=e=>{load(e.target.files[0]);e.target.value=''};
 $('demoBtn').onclick=()=>showDemo();
 const drop=$('drop');
@@ -331,13 +337,43 @@ async function save(blob,filename){
   else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
  }catch(e){$('status').textContent=e&&e.code==='declined'?'Speichern abgebrochen. Du kannst es erneut versuchen.':'Speichern hat nicht geklappt. Bitte versuche es noch einmal.'}
 }
+let from=0,to=null;
+function showTrim(){$('trimInfo').textContent=from||to!=null?'Ausschnitt: '+fmt(from)+' bis '+(to!=null?fmt(to):'Ende'):'Ausschnitt: ganzes Video'}
+function clearTrim(){from=0;to=null;showTrim()}
+$('setStart').onclick=()=>{from=video.currentTime;if(to!=null&&to<=from)to=null;showTrim();resetResult()};
+$('setEnd').onclick=()=>{if(video.currentTime<=from+.3){$('trimInfo').textContent='Das Ende muss nach dem Start liegen.';return}to=video.currentTime;showTrim();resetResult()};
+$('trimReset').onclick=()=>{clearTrim();resetResult()};
+// Stil-Vorschau: jeden Stil einmal auf das aktuelle Bild anwenden
+$('previewBtn').onclick=async()=>{
+ const box=$('previews');if(rec)return;
+ if(!box.hidden){box.hidden=true;return}
+ if(!gl||(!useDemo&&video.readyState<2))return;
+ box.hidden=false;box.textContent='';const keepMode=mode,keepSplit=$('split').value;
+ const still=document.createElement('canvas');
+ $('split').value=0;
+ NAMES.forEach((n,i)=>{mode=i;held='';render();still.width=260;still.height=Math.round(260*view.height/view.width);still.getContext('2d').drawImage(view,0,0,still.width,still.height);
+  const b=document.createElement('button'),img=document.createElement('img');b.style.padding='4px';img.src=still.toDataURL('image/jpeg',.8);img.alt='';img.style.cssText='width:100%;display:block;border-radius:6px';
+  b.append(img,n);b.onclick=()=>{setMode(i);box.hidden=true};box.append(b)});
+ mode=keepMode;$('split').value=keepSplit;held='';render();
+};
+// Favoriten: Stil samt Reglerwerten in diesem Browser merken
+let favs=[];try{favs=JSON.parse(localStorage.getItem('toonfilm-favs'))||[]}catch(e){}
+function drawFavs(){const box=$('favs');box.textContent='';
+ favs.forEach((f,i)=>{if(!NAMES.includes(f.name))return;
+  const b=document.createElement('button'),x=document.createElement('button');
+  b.textContent='★ '+f.name+' '+(favs.slice(0,i+1).filter(g=>g.name===f.name).length);
+  b.onclick=()=>{if(rec)return;const m=NAMES.indexOf(f.name);Object.assign(set[m],f.values);setMode(m)};
+  x.textContent='✕';x.setAttribute('aria-label','Favorit '+f.name+' löschen');x.onclick=()=>{favs.splice(i,1);keepFavs()};
+  box.append(b,x)})}
+function keepFavs(){try{localStorage.setItem('toonfilm-favs',JSON.stringify(favs))}catch(e){}drawFavs()}
+$('favAdd').onclick=()=>{favs.push({name:NAMES[mode],values:{...set[mode]}});keepFavs()};
 function resetResult(){result=null;$('save').hidden=true;$('bar').hidden=true}
-function busy(on){for(const id of ['quality','export','demoBtn','file','play','seek','shot'])$(id).disabled=on||(id==='seek'&&useDemo);$('cancel').hidden=!on;$('bar').hidden=!on}
+function busy(on){for(const id of ['setStart','setEnd','trimReset','previewBtn','quality','export','demoBtn','file','play','seek','shot'])$(id).disabled=on||(id==='seek'&&useDemo);$('cancel').hidden=!on;$('bar').hidden=!on}
 $('export').onclick=async()=>{
  if(!gl||!window.MediaRecorder||!view.captureStream){$('status').textContent='Dein Browser kann keine Videos aufnehmen. Bitte nutze Chrome, Edge oder Firefox.';return}
  resetResult();cancelled=false;busy(true);$('status').textContent='Wird umgewandelt …';
  try{
-  if(!useDemo){audio();video.pause();video.loop=false;if(video.currentTime>0){await new Promise(r=>{video.onseeked=r;video.currentTime=0});video.onseeked=null}}
+  if(!useDemo){audio();video.pause();video.loop=false;if(Math.abs(video.currentTime-from)>.01){await new Promise(r=>{video.onseeked=r;video.currentTime=from});video.onseeked=null}}
   render();
   const stream=view.captureStream(30);
   if(!useDemo)dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
@@ -363,7 +399,7 @@ document.addEventListener('visibilitychange',()=>{
 $('save').onclick=()=>result&&save(result.blob,result.file);
 $('shot').onclick=()=>{render();view.toBlob(b=>b&&save(b,name+'-bild.png'),'image/png')};
 
-function start(d){if(d){(d.set||[]).forEach((v,i)=>Object.assign(set[i],v));if(d.mode!=null)mode=d.mode;if(d.s!=null)$('split').value=d.s;if(d.q)$('quality').value=d.q}setMode(mode);requestAnimationFrame(loop)}
+function start(d){drawFavs();if(d){(d.set||[]).forEach((v,i)=>Object.assign(set[i],v));if(d.mode!=null)mode=d.mode;if(d.s!=null)$('split').value=d.s;if(d.q)$('quality').value=d.q}setMode(mode);requestAnimationFrame(loop)}
 window.claude?.hot?.snapshot(()=>({mode,set,s:$('split').value,q:$('quality').value}));
 $('reset').onclick=()=>{specs(mode).forEach(x=>set[mode][x[0]]=x[4]);buildSliders()};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
