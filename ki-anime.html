@@ -243,5 +243,8 @@ $('fineReset').onclick=()=>{for(const id of SLIDERS)$(id).value=$(id).defaultVal
 $('vsave').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(result.blob);a.download=result.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)};
 $('save').onclick=()=>view.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='ki-anime.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)},'image/png');
 </script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="cloud.js"></script>
+<script src="flags.js"></script>
 </body>
 </html>

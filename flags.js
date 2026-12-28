@@ -1,0 +1,49 @@
+// Schalter des Admins anwenden und anonym als "online" zählen
+(()=>{
+const db=window.tfClient;
+const onKI=!!document.getElementById('vfile');
+let off=new Set();
+const style=document.createElement('style');document.head.append(style);
+const cover=document.createElement('div');
+cover.style.cssText='position:fixed;inset:0;z-index:99;background:#14121f;color:#f4f1ff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;font:18px system-ui,sans-serif';
+const msg=document.createElement('p'),link=document.createElement('a');
+link.href='admin.html';link.textContent='Admin';link.style.color='#ffcf33';cover.append(msg,link);document.body.append(cover);
+
+const foot=document.createElement('footer');
+foot.style.cssText='max-width:1000px;margin:32px auto 0;padding:16px 0;border-top:1px solid #37324f;text-align:center;font-size:13px;color:#aaa3c4';
+foot.innerHTML='<p>Die Seite zählt anonym, wie viele Besucher gerade online sind.</p><a href="admin.html" style="color:#ffcf33">Admin</a>';
+document.body.append(foot);
+
+const CSS={export:'#export',save:'#save,#shot,#vsave',preview:'#previewBtn,#previews',favorites:'#favAdd,#favs',trim:'#trim',
+  ki_page:'a[href="ki-anime.html"]',ki_photo:'label:has(#file),#go',ki_video:'label:has(#vfile),#vgo,#vmake,#len,#fps'};
+function apply(){
+  const ids=Object.keys(CSS).filter(k=>off.has(k)&&!(onKI&&k==='export')&&!(!onKI&&k.startsWith('ki_')&&k!=='ki_page'));
+  const css=ids.map(k=>CSS[k]+'{display:none!important}').join('');
+  if(style.textContent!==css)style.textContent=css;
+  const closed=off.has('maintenance')?'Die Seite wird gerade gewartet. Bitte schau später wieder vorbei.':
+    onKI&&off.has('ki_page')?'KI-Anime ist zurzeit ausgeschaltet.':'';
+  msg.textContent=closed;cover.style.display=closed?'flex':'none';
+  if(onKI||typeof NAMES==='undefined')return;
+  const buttons=[...document.getElementById('filters').children];
+  buttons.forEach((b,i)=>b.hidden=off.has('filter:'+NAMES[i]));
+  for(const b of document.querySelectorAll('#previews button'))b.hidden=off.has('filter:'+b.textContent);
+  if(off.has('filter:'+NAMES[mode])&&document.getElementById('cancel').hidden){
+    const free=buttons.findIndex(b=>!b.hidden);if(free>=0)setMode(free)}
+}
+async function load(){
+  if(!db)return;
+  const {data,error}=await db.from('toonfilm_flags').select('key,enabled');
+  if(error||!data)return; // ohne Verbindung bleibt alles eingeschaltet
+  off=new Set(data.filter(f=>!f.enabled).map(f=>f.key));apply();
+}
+load();setInterval(load,30000);setInterval(apply,1000);
+
+if(!db)return;
+const busy=()=>{const shown=id=>{const e=document.getElementById(id);return !!e&&!e.hidden};
+  return onKI?shown('vstop')||(document.getElementById('go').disabled&&document.getElementById('file').disabled):shown('cancel')};
+const channel=db.channel('toonfilm-online',{config:{presence:{key:Math.random().toString(36).slice(2)}}});
+let last=null,ready=false;
+const track=()=>{const b=busy();if(ready&&b!==last){last=b;channel.track({page:onKI?'ki':'studio',busy:b})}};
+channel.subscribe(s=>{ready=s==='SUBSCRIBED';if(ready){last=null;track()}});
+setInterval(track,2000);
+})();

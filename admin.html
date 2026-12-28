@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ToonFilm Admin</title>
+<style>
+body{margin:0;background:#14121f;color:#f4f1ff;font:16px/1.5 system-ui,sans-serif;padding:20px 16px 60px}
+main{max-width:640px;margin:auto}
+a{color:#ffcf33}
+h1,h2{color:#ffcf33;margin:12px 0}
+input[type=email],input[type=password]{width:100%;box-sizing:border-box;font:inherit;padding:11px;border-radius:8px;border:0;margin:4px 0 12px}
+button{background:#ffcf33;color:#14121f;border:0;border-radius:10px;padding:11px 18px;font:600 16px system-ui,sans-serif;cursor:pointer}
+.stats{display:flex;gap:12px;flex-wrap:wrap}
+.stat{flex:1;min-width:130px;background:#1f1c30;border-radius:12px;padding:14px}
+.stat b{display:block;font-size:34px;color:#ffcf33}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid #37324f}
+.row input{width:24px;height:24px;accent-color:#ff4d7a}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<p><a href="index.html">← zurück zum ToonFilm Studio</a></p>
+<h1>Super-Admin</h1>
+<p id="status" role="status"></p>
+<form id="login">
+<label>E-Mail<input type="email" id="email" autocomplete="username" required></label>
+<label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label>
+<button>Anmelden</button>
+</form>
+<div id="panel" hidden>
+<button id="logout">Abmelden</button>
+<h2>Gerade online</h2>
+<div class="stats">
+<div class="stat"><b id="all">–</b>offene Seiten</div>
+<div class="stat"><b id="studio">–</b>im Studio</div>
+<div class="stat"><b id="ki">–</b>bei KI-Anime</div>
+<div class="stat"><b id="busy">–</b>wandeln gerade um</div>
+</div>
+<p>Ein Schalter wirkt bei offenen Seiten nach spätestens 30 Sekunden.</p>
+<div id="switches"></div>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="cloud.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
