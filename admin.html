@@ -32,6 +32,17 @@ button{background:#ffcf33;color:#14121f;border:0;border-radius:10px;padding:11px
 </form>
 <div id="panel" hidden>
 <button id="logout">Abmelden</button>
+<div id="pwbox">
+<h2>Passwort ändern</h2>
+<p id="pwhint" hidden style="color:#ff4d7a;font-weight:600">Dein Startpasswort ist leicht zu erraten. Bitte lege jetzt ein neues fest.</p>
+<form id="pwform">
+<label>Neues Passwort (mindestens 10 Zeichen)<input type="password" id="pw1" autocomplete="new-password" minlength="10" required></label>
+<label>Neues Passwort wiederholen<input type="password" id="pw2" autocomplete="new-password" minlength="10" required></label>
+<button>Passwort speichern</button>
+</form>
+<p id="pwstatus" role="status"></p>
+</div>
+<div id="rest">
 <h2>Gerade online</h2>
 <div class="stats">
 <div class="stat"><b id="all">–</b>offene Seiten</div>
@@ -41,6 +52,7 @@ button{background:#ffcf33;color:#14121f;border:0;border-radius:10px;padding:11px
 </div>
 <p>Ein Schalter wirkt bei offenen Seiten nach spätestens 30 Sekunden.</p>
 <div id="switches"></div>
+</div>
 </div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

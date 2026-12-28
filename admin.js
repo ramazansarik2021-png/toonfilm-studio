@@ -5,6 +5,8 @@ const SWITCHES=[['Seite',[['maintenance','Wartungsmodus (Haken = Seite gesperrt)
 ['Funktionen',[['export','Film umwandeln'],['save','Speichern'],['preview','Stil-Vorschau'],['favorites','Favoriten'],['trim','Ausschnitt wählen'],['ki_page','KI-Anime-Seite'],['ki_photo','KI: Fotos'],['ki_video','KI: Videos']]],
 ['Filter',NAMES.slice(1).map(n=>['filter:'+n,n])]];
 let channel=null;
+const weak=p=>p.length<10||/^(.)\1*$/.test(p);
+function gate(){const must=sessionStorage.getItem('tf-weak')==='1';$('rest').hidden=must;$('pwhint').hidden=!must}
 async function panel(){
   const {data:{session}}=await db.auth.getSession();
   if(!session)return show(false);
@@ -31,7 +33,7 @@ async function panel(){
       row.append(label,box);$('switches').append(row);
     }
   }
-  show(true);say('Angemeldet als '+session.user.email);watch();
+  gate();show(true);say('Angemeldet als '+session.user.email);watch();
 }
 function watch(){
   if(channel)return;
@@ -49,9 +51,18 @@ if(!db){say('Keine Verbindung zur Datenbank. Bitte Seite neu laden.');$('login')
 else{
   $('login').onsubmit=async e=>{e.preventDefault();say('Anmelden …');
     const {error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('pass').value});
+    if(!error)sessionStorage.setItem('tf-weak',weak($('pass').value)?'1':'0');
     $('pass').value='';
     if(error)return say('Anmeldung fehlgeschlagen. Bitte E-Mail und Passwort prüfen.');
     panel()};
   $('logout').onclick=async()=>{await db.auth.signOut();if(channel){db.removeChannel(channel);channel=null}show(false);say('Abgemeldet.')};
+  $('pwform').onsubmit=async e=>{e.preventDefault();const out=t=>$('pwstatus').textContent=t;
+    const a=$('pw1').value;
+    if(a!==$('pw2').value)return out('Die beiden Eingaben sind verschieden.');
+    if(weak(a))return out('Bitte mindestens 10 Zeichen und nicht nur ein Zeichen wiederholt.');
+    out('Wird gespeichert …');
+    const {error}=await db.auth.updateUser({password:a});
+    if(error)return out('Nicht gespeichert: '+error.message+' (Eventuell abmelden und neu anmelden.)');
+    $('pw1').value=$('pw2').value='';sessionStorage.setItem('tf-weak','0');gate();out('Neues Passwort gespeichert.')};
   panel();
 }
