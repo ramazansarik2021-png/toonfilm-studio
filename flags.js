@@ -15,7 +15,7 @@ foot.innerHTML='<p>Die Seite zählt anonym, wie viele Besucher gerade online sin
 document.body.append(foot);
 
 const CSS={effects:'#effects,#tabFx',community:'#communityLink',export:'#export',save:'#save,#shot,#vsave',preview:'#previewBtn,#previews',favorites:'#favAdd,#favs',trim:'#trim',
-  ki_page:'a[href="ki-anime.html"]',ki_photo:'label:has(#file),#go',ki_video:'label:has(#vfile),#vgo,#vmake,#len,#fps'};
+  ki_page:'a[href="ki-anime.html"]',ki_pro:'#pro',ki_photo:'label:has(#file),#go',ki_video:'label:has(#vfile),#vgo,#vmake,#len,#fps'};
 function apply(){
   const ids=Object.keys(CSS).filter(k=>off.has(k)&&!(onKI&&k==='export')&&!(!onKI&&k.startsWith('ki_')&&k!=='ki_page'));
   const css=ids.map(k=>CSS[k]+'{display:none!important}').join('');
