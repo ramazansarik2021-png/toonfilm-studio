@@ -11,10 +11,10 @@ link.href='admin.html';link.textContent='Admin';link.style.color='#ffcf33';cover
 
 const foot=document.createElement('footer');
 foot.style.cssText='max-width:1000px;margin:32px auto 0;padding:16px 0;border-top:1px solid #37324f;text-align:center;font-size:13px;color:#aaa3c4';
-foot.innerHTML='<p>Die Seite zählt anonym, wie viele Besucher gerade online sind.</p><a href="admin.html" style="color:#ffcf33">Admin</a>';
+foot.innerHTML='<p>Die Seite zählt anonym, wie viele Besucher gerade online sind.</p><p><a id="communityLink" href="community.html" style="color:#ffcf33">Community &amp; Rangliste</a></p><a href="admin.html" style="color:#ffcf33">Admin</a>';
 document.body.append(foot);
 
-const CSS={export:'#export',save:'#save,#shot,#vsave',preview:'#previewBtn,#previews',favorites:'#favAdd,#favs',trim:'#trim',
+const CSS={community:'#communityLink',export:'#export',save:'#save,#shot,#vsave',preview:'#previewBtn,#previews',favorites:'#favAdd,#favs',trim:'#trim',
   ki_page:'a[href="ki-anime.html"]',ki_photo:'label:has(#file),#go',ki_video:'label:has(#vfile),#vgo,#vmake,#len,#fps'};
 function apply(){
   const ids=Object.keys(CSS).filter(k=>off.has(k)&&!(onKI&&k==='export')&&!(!onKI&&k.startsWith('ki_')&&k!=='ki_page'));
@@ -39,6 +39,17 @@ async function load(){
 load();setInterval(load,30000);setInterval(apply,1000);
 
 if(!db)return;
+// Punkte fürs Umwandeln: sobald der Speichern-Knopf erscheint. Grenzen prüft die Datenbank.
+async function award(){
+  if(!(await db.auth.getSession()).data.session)return;
+  const {data}=await db.rpc('toonfilm_award_convert');
+  if(!data)return;
+  const t=document.createElement('div');t.textContent='+'+data+' Punkte';t.setAttribute('role','status');
+  t.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#ffcf33;color:#14121f;padding:10px 18px;border-radius:20px;font:600 16px system-ui,sans-serif;z-index:50';
+  document.body.append(t);setTimeout(()=>t.remove(),4000);
+}
+for(const id of onKI?['save','vsave']:['save']){const b=document.getElementById(id);if(!b)continue;
+  new MutationObserver(()=>{if(!b.hidden&&!(typeof useDemo!=='undefined'&&useDemo))award()}).observe(b,{attributes:true,attributeFilter:['hidden']})}
 const busy=()=>{const shown=id=>{const e=document.getElementById(id);return !!e&&!e.hidden};
   return onKI?shown('vstop')||(document.getElementById('go').disabled&&document.getElementById('file').disabled):shown('cancel')};
 const channel=db.channel('toonfilm-online',{config:{presence:{key:Math.random().toString(36).slice(2)}}});

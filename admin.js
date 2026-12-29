@@ -2,7 +2,7 @@ const db=window.tfClient,$=id=>document.getElementById(id),say=t=>$('status').te
 const NAMES=['Original','Comic','Anime','Bleistift','Ölgemälde','Pop-Art','Noir','Neon','Pixel-Art','Aquarell','Manga','VHS','Skizze','Zeichentrick','Cyberpunk','Comic-Mix','Gangster-Poster','Bausteine','Anime-Kinofilm','3D-Märchen','Cinematic','Gruselcomic','Porträt-Skizze'];
 // [Schlüssel, Beschriftung]. "maintenance" ist umgekehrt: Haken = Seite gesperrt.
 const SWITCHES=[['Seite',[['maintenance','Wartungsmodus (Haken = Seite gesperrt)']]],
-['Funktionen',[['export','Film umwandeln'],['save','Speichern'],['preview','Stil-Vorschau'],['favorites','Favoriten'],['trim','Ausschnitt wählen'],['ki_page','KI-Anime-Seite'],['ki_photo','KI: Fotos'],['ki_video','KI: Videos']]],
+['Funktionen',[['export','Film umwandeln'],['save','Speichern'],['preview','Stil-Vorschau'],['favorites','Favoriten'],['trim','Ausschnitt wählen'],['ki_page','KI-Anime-Seite'],['ki_photo','KI: Fotos'],['ki_video','KI: Videos'],['community','Community & Rangliste']]],
 ['Filter',NAMES.slice(1).map(n=>['filter:'+n,n])]];
 let channel=null;
 const weak=p=>p.length<10||/^(.)\1*$/.test(p);
@@ -33,7 +33,28 @@ async function panel(){
       row.append(label,box);$('switches').append(row);
     }
   }
-  gate();show(true);say('Angemeldet als '+session.user.email);watch();
+  gate();show(true);community();say('Angemeldet als '+session.user.email);watch();
+}
+async function community(){
+  const box=$('community');
+  const {data,error}=await db.rpc('toonfilm_admin_data');
+  if(error)return box.textContent='Community-Daten konnten nicht geladen werden.';
+  box.textContent='';
+  const head=t=>{const h=document.createElement('h2');h.textContent=t;box.append(h)};
+  const set=async(what,target,val)=>{const {error}=await db.rpc('toonfilm_admin_set',{what,target:String(target),val});say(error?'Nicht gespeichert: '+error.message:'Gespeichert.');community()};
+  const row=(text,control)=>{const r=document.createElement('div'),s=document.createElement('span');r.className='row';s.textContent=text;s.style.overflowWrap='anywhere';r.append(s,control);box.append(r)};
+  const button=(t,fn)=>{const b=document.createElement('button');b.textContent=t;b.onclick=fn;return b};
+  head('Punktwerte');
+  for(const [k,label] of [['convert','Video umwandeln'],['link','Video verlinken'],['star','Pro erhaltenem Stern']]){
+    const i=document.createElement('input');i.type='number';i.min=0;i.max=1000;i.value=data.config[k];i.style.width='90px';
+    i.onchange=()=>{const v=Math.round(+i.value);if(v>=0&&v<=1000)set('config',k,v);else say('Bitte 0 bis 1000.')};row(label,i)}
+  head('Videos');
+  if(!data.videos.length)box.append('Noch keine Videos.');
+  for(const v of data.videos){row(v.title+' (von '+v.nickname+')'+(v.hidden?' – ausgeblendet':''),button(v.hidden?'Einblenden':'Ausblenden',()=>set('video',v.id,v.hidden?0:1)));
+    const a=document.createElement('a');a.textContent=v.url;if(v.url.startsWith('https://')){a.href=v.url;a.target='_blank';a.rel='noopener noreferrer'}a.style.overflowWrap='anywhere';box.append(a)}
+  head('Mitglieder');
+  if(!data.users.length)box.append('Noch keine Mitglieder.');
+  for(const u of data.users)row(u.nickname+' – '+u.points+' Punkte'+(u.banned?' – gesperrt':''),button(u.banned?'Entsperren':'Sperren',()=>set('user',u.nickname,u.banned?0:1)));
 }
 function watch(){
   if(channel)return;

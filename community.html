@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ToonFilm Community</title>
+<style>
+body{margin:0;background:#14121f;color:#f4f1ff;font:16px/1.5 system-ui,sans-serif;padding:20px 16px 60px}
+main{max-width:680px;margin:auto}
+a{color:#ffcf33}
+h1,h2{color:#ffcf33;margin:14px 0 8px}
+section{background:#1f1c30;border-radius:14px;padding:14px;margin:14px 0}
+input{width:100%;box-sizing:border-box;font:inherit;padding:11px;border-radius:8px;border:0;margin:4px 0 12px}
+button{background:#ffcf33;color:#14121f;border:0;border-radius:10px;padding:10px 16px;font:600 15px system-ui,sans-serif;cursor:pointer;margin:0 6px 6px 0}
+button.plain{background:transparent;color:#f4f1ff;border:2px solid #37324f}
+button[aria-pressed=true]{background:#ff4d7a;color:#fff}
+.item{border-bottom:1px solid #37324f;padding:12px 0;overflow-wrap:anywhere}
+.star{background:transparent;color:#ffcf33;font-size:26px;padding:2px 5px;margin:0}
+small{color:#aaa3c4}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<p><a href="index.html">← zurück zum ToonFilm Studio</a></p>
+<h1>Community &amp; Rangliste</h1>
+<p id="status" role="status" style="font-weight:600"></p>
+<section id="auth" hidden>
+<h2>Mitmachen</h2>
+<form id="authForm">
+<label>E-Mail<input type="email" id="email" autocomplete="username" required></label>
+<label>Passwort (mindestens 10 Zeichen beim Registrieren)<input type="password" id="pass" autocomplete="current-password" required></label>
+<button id="loginBtn">Anmelden</button><button type="button" id="signup" class="plain">Neu registrieren</button>
+</form>
+</section>
+<section id="nickBox" hidden>
+<h2>Spitzname wählen</h2>
+<form id="nickForm"><label>Er ist für alle sichtbar<input id="nick" minlength="3" maxlength="20" required></label><button>Speichern</button></form>
+</section>
+<section id="mine" hidden>
+<p id="me"></p>
+<h2>Kurzvideo verlinken</h2>
+<form id="addForm">
+<label>Titel<input id="title" minlength="2" maxlength="80" required></label>
+<label>Link (YouTube, TikTok oder Instagram)<input type="url" id="url" maxlength="300" required></label>
+<button>Verlinken</button>
+</form>
+</section>
+<section>
+<h2>Beste Kurzvideos</h2>
+<button class="plain" data-tab="week" aria-pressed="true">Diese Woche</button><button class="plain" data-tab="all" aria-pressed="false">Insgesamt</button><button class="plain" data-tab="new" aria-pressed="false">Neu bewerten</button>
+<p><small>In die Rangliste kommt ein Video ab 3 Bewertungen. „Diese Woche“ zeigt Videos der letzten 7 Tage.</small></p>
+<div id="videos"></div>
+</section>
+<section><h2>Top-Mitglieder</h2><ol id="users"></ol></section>
+<section>
+<h2>So gibt es Punkte</h2>
+<p>Video umwandeln (bis 5-mal am Tag), Video verlinken (bis 3-mal am Tag) und Sterne für deine Videos. Punkte haben keinen Geldwert.</p>
+<p><small>Gespeichert werden E-Mail-Adresse, Spitzname, verlinkte Videos, Bewertungen und Punkte (Datenbank bei Supabase, Region EU). Deine Videodateien werden nicht hochgeladen.</small></p>
+<button class="plain" id="logout" hidden>Abmelden</button><button class="plain" id="deleteMe" hidden>Meine Community-Daten löschen</button>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="cloud.js"></script>
+<script src="community.js"></script>
+</body>
+</html>
