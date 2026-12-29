@@ -26,6 +26,49 @@ button:disabled{opacity:.45;cursor:default}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 input[type=range]{accent-color:var(--hot);width:180px;max-width:100%}
 </style>
+<style>
+/* Ruhiges Layout, zuerst fürs Handy */
+body{font-size:16px;line-height:1.55;padding:20px 12px 40px}
+main{max-width:720px;gap:16px}
+header p{margin:14px 0 0}
+header .btn{display:block;text-align:center}
+section{border:0;border-radius:18px;padding:20px 16px}
+h2{margin-bottom:14px}
+button,.btn{min-height:46px;padding:10px 14px;border-radius:12px}
+.btn{line-height:22px}
+select{min-height:46px}
+.row{gap:10px}
+#drop{border:2px dashed var(--line)}
+#studio h2{margin-bottom:12px}
+#monitor{position:sticky;top:0;z-index:5;background:var(--card);padding:8px 0 10px}
+#view{max-height:36vh}
+#playbar{flex-wrap:nowrap;margin-top:10px}
+#playbar input{width:auto;flex:1;min-width:0}
+#trim{margin:4px 0 8px}
+#trim span{flex-basis:100%;color:var(--muted);font-size:14px}
+#tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin:8px 0 18px;border-bottom:2px solid var(--line)}
+#tabs button{border:0;border-bottom:4px solid transparent;border-radius:0;margin-bottom:-2px;color:var(--muted)}
+#tabs button[aria-selected=true]{border-bottom-color:var(--accent);color:var(--text)}
+#filters{position:relative;display:grid;grid-auto-flow:column;grid-template-rows:auto auto;grid-auto-columns:max-content;gap:10px;overflow-x:auto;margin:0 -16px;padding:4px 16px 12px;scrollbar-width:thin}
+h2{color:var(--accent)}
+.hint{font-size:13px;margin:0 0 16px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+#favs:empty{display:none}
+#fineTitle{margin:0 0 12px;color:var(--text);font-weight:600}
+#fine{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px 24px;margin-bottom:18px!important}
+#fine label,#splitLabel{display:grid;gap:2px;width:100%}
+#fine input,#splitLabel input{width:100%;height:32px;margin:0}
+#reset{width:100%;margin-bottom:18px}
+#effects p{margin:0 0 12px}
+#fxList{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+#speedRow{margin-top:20px;display:grid;gap:12px}
+#speed{width:100%}
+#dl{display:grid;gap:12px}
+#dl label{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#dl p{margin:0;font-size:14px}
+summary{cursor:pointer;font:400 22px Bangers,Impact,sans-serif;letter-spacing:1px;min-height:32px}
+details[open] summary{margin-bottom:12px}
+</style>
 </head>
 <body>
 <main>
@@ -55,35 +98,47 @@ input[type=range]{accent-color:var(--hot);width:180px;max-width:100%}
 #filters{margin:14px 0}
 progress{width:100%;accent-color:var(--hot)}
 </style>
-<section>
+<section id="studio">
 <h2>2. Stil wählen</h2>
+<div id="monitor">
 <div id="stage"><canvas id="view" width="960" height="540" aria-label="Vorschau"></canvas></div>
-<div class="row" id="filters"></div>
-<div class="row" style="margin-bottom:12px"><button id="previewBtn">Stil-Vorschau</button><button id="favAdd">★ Favorit speichern</button></div>
-<div id="effects" style="margin-bottom:14px">
-<p>Effekte (mit jedem Stil kombinierbar, auch mehrere)</p>
-<div class="row" id="fxList"></div>
-<div class="row" style="margin-top:8px"><label>Tempo <select id="speed" style="font:inherit;background:var(--card);color:var(--text);border:2px solid var(--line);border-radius:10px;padding:7px"><option value="0.5">Zeitlupe (halb)</option><option value="1" selected>Normal</option><option value="1.5">Schneller (1,5×)</option><option value="2">Zeitraffer (2×)</option></select></label><button id="fxOff">Alle Effekte aus</button></div>
-</div>
-<div id="previews" hidden style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-bottom:14px"></div>
-<div class="row" id="favs" style="margin-bottom:12px"></div>
-<p id="fineTitle"></p>
-<div class="row" id="fine" style="margin-bottom:12px"></div>
-<div class="row">
-<button id="reset">Regler zurücksetzen</button>
-<label>Vorher/Nachher <input type="range" id="split" min="0" max="100" value="0"></label>
-</div>
-<div class="row" style="margin-top:12px">
+<div class="row" id="playbar">
 <button id="play">Pause</button>
-<input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position im Video" style="flex:1" disabled>
+<input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position im Video" disabled>
 <span id="time">Demo</span>
 </div>
-<div class="row" id="trim" hidden style="margin-top:12px"><button id="setStart">Start hier</button><button id="setEnd">Ende hier</button><button id="trimReset">Ganzes Video</button><span id="trimInfo" role="status">Ausschnitt: ganzes Video</span></div>
+</div>
+<div class="row" id="trim" hidden><button id="setStart">Start hier</button><button id="setEnd">Ende hier</button><button id="trimReset">Ganzes Video</button><span id="trimInfo" role="status">Ausschnitt: ganzes Video</span></div>
+<div id="tabs" role="tablist">
+<button role="tab" id="tabStyle" data-panel="pStyle" aria-selected="true">Stil</button>
+<button role="tab" id="tabFine" data-panel="pFine" aria-selected="false">Regler</button>
+<button role="tab" id="tabFx" data-panel="pFx" aria-selected="false">Effekte</button>
+</div>
+<div id="pStyle" role="tabpanel">
+<div id="filters"></div>
+<p class="hint">Zur Seite wischen für mehr Stile.</p>
+<div class="pair"><button id="previewBtn">Stil-Vorschau</button><button id="favAdd">★ Merken</button></div>
+<div id="previews" hidden style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-bottom:14px"></div>
+<div class="row" id="favs"></div>
+</div>
+<div id="pFine" role="tabpanel" hidden>
+<p id="fineTitle"></p>
+<div class="row" id="fine"></div>
+<button id="reset">Regler zurücksetzen</button>
+<label id="splitLabel">Vorher/Nachher <input type="range" id="split" min="0" max="100" value="0"></label>
+</div>
+<div id="pFx" role="tabpanel" hidden>
+<div id="effects">
+<p>Mehrere Effekte gleichzeitig sind möglich.</p>
+<div class="row" id="fxList"></div>
+<div id="speedRow"><label>Tempo <select id="speed" style="font:inherit;background:var(--card);color:var(--text);border:2px solid var(--line);border-radius:12px;padding:7px"><option value="0.5">Zeitlupe (halb)</option><option value="1" selected>Normal</option><option value="1.5">Schneller (1,5×)</option><option value="2">Zeitraffer (2×)</option></select></label><button id="fxOff">Alle Effekte aus</button></div>
+</div>
+</div>
 </section>
 
-<section>
+<section id="download">
 <h2>3. Herunterladen</h2>
-<div class="row">
+<div id="dl">
 <label>Qualität <select id="quality" style="font:inherit;background:var(--card);color:var(--text);border:2px solid var(--line);border-radius:10px;padding:7px"><option value="1280">Standard (720p)</option><option value="1920">Hoch (1080p)</option></select></label>
 <button class="primary" id="export">Film umwandeln</button>
 <button id="cancel" hidden>Abbrechen</button>
@@ -99,7 +154,8 @@ progress{width:100%;accent-color:var(--hot)}
 #films article{border:2px solid var(--line);border-radius:12px;padding:12px}
 </style>
 <section>
-<h2>Freie Filme zum Ausprobieren</h2>
+<details>
+<summary>Freie Filme zum Ausprobieren</summary>
 <p>Offene Filme der Blender Foundation unter Creative-Commons-Lizenz (Namensnennung). Dort herunterladen, dann oben laden.</p>
 <div id="films">
 <article><strong>Big Buck Bunny</strong><p>Animationskomödie</p><a class="btn" href="https://peach.blender.org/download/" target="_blank" rel="noopener">Zur Download-Seite</a></article>
@@ -107,6 +163,7 @@ progress{width:100%;accent-color:var(--hot)}
 <article><strong>Tears of Steel</strong><p>Science-Fiction mit echten Darstellern</p><a class="btn" href="https://mango.blender.org/download/" target="_blank" rel="noopener">Zur Download-Seite</a></article>
 </div>
 <p>Bitte nur Videos verwenden, die dir gehören oder deren Lizenz die Bearbeitung erlaubt.</p>
+</details>
 </section>
 </main>
 
@@ -344,7 +401,9 @@ function loop(now){
 }
 
 NAMES.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',i===mode);b.onclick=()=>setMode(i);$('filters').append(b)});
-function setMode(i){mode=i;buildSliders();[...$('filters').children].forEach((b,j)=>b.setAttribute('aria-pressed',j===i))}
+function setMode(i){mode=i;buildSliders();const f=$('filters');[...f.children].forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
+ const b=f.children[i];f.scrollLeft=b.offsetLeft-(f.clientWidth-b.offsetWidth)/2}
+for(const t of $('tabs').children)t.onclick=()=>{for(const o of $('tabs').children){o.setAttribute('aria-selected',o===t);$(o.dataset.panel).hidden=o!==t}};
 
 let url=null,name='demo',actx=null,gain,dest;
 function audio(){

@@ -14,50 +14,62 @@ select{font:inherit;padding:8px;border-radius:8px}
 canvas{max-width:100%;height:auto;border-radius:12px;margin-top:12px;display:block}
 [hidden]{display:none!important}
 </style>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
 <main>
 <p><a href="index.html">← zurück zum ToonFilm Studio</a></p>
 <h1>KI-Anime</h1>
 <p>Eine KI zeichnet dein Foto oder kurzes Video im Anime-Stil neu. Sie rechnet auf deinem Gerät, nichts wird hochgeladen. Die KI-Bibliothek wird aus dem Internet geladen.</p>
-<p><strong>1.</strong> KI-Datei: Stellt der Admin eine bereit, wird sie von selbst geladen. Sonst einmalig herunterladen und dann hier auswählen. Die Seite merkt sie sich in diesem Browser.</p>
+<section>
+<h2>1. KI-Datei</h2>
+<p>Stellt der Admin eine bereit, wird sie von selbst geladen. Sonst einmalig herunterladen und dann hier auswählen. Die Seite merkt sie sich in diesem Browser.</p>
 <div id="sources">
 <a href="https://github.com/TachibanaYoshino/AnimeGANv3/releases/download/v1.1.0/AnimeGANv3_Hayao_36.onnx">KI-Datei herunterladen</a> und dann hier auswählen. Die Seite merkt sie sich in diesem Browser.</p>
 <a href="https://github.com/TachibanaYoshino/AnimeGANv3/releases/download/v1.1.0/AnimeGANv3_Shinkai_37.onnx">Zweiten Stil „Shinkai“ herunterladen</a><br>
 <a href="https://huggingface.co/public-data/AnimeGANv3-portrait-sketch/resolve/main/AnimeGANv3_PortraitSketch_25.onnx">„Porträt-Skizze“ herunterladen</a><br>
 </div>
-<span>Porträt-Stile wirken am besten, wenn das Gesicht das Foto fast ausfüllt. Schneide es vorher in deiner Galerie zu.</span><br>
-<label class="btn">KI-Datei wählen<input type="file" id="model" hidden></label>
+<p>Porträt-Stile wirken am besten, wenn das Gesicht das Foto fast ausfüllt. Schneide es vorher in deiner Galerie zu.</p>
+<label class="btn full">KI-Datei wählen<input type="file" id="model" hidden></label>
 <label>Stil <select id="style"><option>Hayao</option><option>Shinkai</option><option>Porträt-Skizze</option><option>Eigenes Modell</option></select></label>
 <p id="modelStatus">Noch keine KI-Datei gewählt.</p>
-<p><strong>2.</strong> Foto wählen und umwandeln.</p>
 <p>KI-Modell: <a href="https://github.com/TachibanaYoshino/AnimeGANv3">AnimeGANv3</a>, nur für nicht-kommerzielle Nutzung.</p>
-<label>Größe <select id="size"><option value="384">klein (schnell)</option><option value="512" selected>mittel</option><option value="768">groß (langsam)</option></select></label><br>
-<label class="btn">Foto wählen<input type="file" id="file" accept="image/*" hidden></label>
-<fieldset style="border:2px solid #37324f;border-radius:12px;margin:10px 0"><legend>Feineinstellung (für Foto und Video)</legend>
-<div id="fine" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px">
-<label>KI-Stärke <input type="range" id="mix" min="0" max="100" value="100" style="width:100%"></label>
-<label>Helligkeit <input type="range" id="bri" min="50" max="150" value="100" style="width:100%"></label>
-<label>Kontrast <input type="range" id="con" min="50" max="150" value="100" style="width:100%"></label>
-<label>Sättigung <input type="range" id="sat" min="0" max="200" value="100" style="width:100%"></label>
-<label>Farbton <input type="range" id="hue" min="-180" max="180" value="0" style="width:100%"></label>
-</div><button class="btn" id="fineReset" type="button">Regler zurücksetzen</button></fieldset>
-<button class="btn" id="go" disabled>In Anime umwandeln</button>
+</section>
+<section>
+<h2>2. Foto</h2>
+<label>Größe <select id="size"><option value="384">klein (schnell)</option><option value="512" selected>mittel</option><option value="768">groß (langsam)</option></select></label>
+<label class="btn full">Foto wählen<input type="file" id="file" accept="image/*" hidden></label>
+
+<button class="btn full" id="go" disabled>In Anime umwandeln</button>
 <button class="btn" id="save" hidden>Bild speichern</button>
 <p id="status" role="status">Wähle zuerst ein Foto.</p>
 <canvas id="view" hidden></canvas>
-<h2>Kurzes Video</h2>
+<details class="plain">
+<summary>Feineinstellung</summary>
+<p>Gilt für Foto und Video.</p>
+<div id="fine" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 20px">
+<label>KI-Stärke <input type="range" id="mix" min="0" max="100" value="100"></label>
+<label>Helligkeit <input type="range" id="bri" min="50" max="150" value="100"></label>
+<label>Kontrast <input type="range" id="con" min="50" max="150" value="100"></label>
+<label>Sättigung <input type="range" id="sat" min="0" max="200" value="100"></label>
+<label>Farbton <input type="range" id="hue" min="-180" max="180" value="0"></label>
+</div><button class="btn" id="fineReset" type="button">Regler zurücksetzen</button></details>
+</section>
+<section>
+<h2>3. Kurzes Video</h2>
 <p>Die KI zeichnet jedes Bild einzeln. Das dauert viel länger als das Video selbst. Fang mit 3 Sekunden an und lass den Bildschirm an.</p>
 <label>Länge <select id="len"><option value="3" selected>erste 3 Sekunden</option><option value="5">erste 5 Sekunden</option><option value="10">erste 10 Sekunden</option><option value="30">erste 30 Sekunden</option><option value="60">erste Minute</option><option value="120">erste 2 Minuten</option><option value="180">erste 3 Minuten</option></select></label>
-<label>Bilder pro Sekunde <select id="fps"><option value="4">4 (halbe Wartezeit)</option><option value="8" selected>8 (flüssiger)</option></select></label><br>
-<label class="btn">Video wählen<input type="file" id="vfile" accept="video/*" hidden></label>
-<button class="btn" id="vgo" disabled>Bilder umwandeln</button>
+<label>Bilder pro Sekunde <select id="fps"><option value="4">4 (halbe Wartezeit)</option><option value="8" selected>8 (flüssiger)</option></select></label>
+<label class="btn full">Video wählen<input type="file" id="vfile" accept="video/*" hidden></label>
+<button class="btn full" id="vgo" disabled>Bilder umwandeln</button>
 <button class="btn" id="vstop" hidden>Abbrechen</button>
 <button class="btn" id="vmake" hidden>Video erstellen</button>
 <button class="btn" id="vsave" hidden>Video speichern</button>
 <div id="vprog" hidden><progress id="vbar" max="1" value="0" style="width:100%;height:18px;accent-color:#ffcf33"></progress><p id="vtime" style="margin:4px 0;font-weight:600"></p></div>
 <p id="vstatus" role="status">Wähle ein Video.</p>
 <canvas id="vview" hidden></canvas>
+</section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
 <script>

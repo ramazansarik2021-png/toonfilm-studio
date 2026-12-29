@@ -13,12 +13,14 @@ h1,h2{color:#ffcf33;margin:12px 0}
 input[type=email],input[type=password],input[type=text],input[type=url],input[type=file]{width:100%;box-sizing:border-box;font:inherit;padding:11px;border-radius:8px;border:0;margin:4px 0 12px}
 button{background:#ffcf33;color:#14121f;border:0;border-radius:10px;padding:11px 18px;font:600 16px system-ui,sans-serif;cursor:pointer}
 .stats{display:flex;gap:12px;flex-wrap:wrap}
-.stat{flex:1;min-width:130px;background:#1f1c30;border-radius:12px;padding:14px}
+.stat{flex:1;min-width:130px;background:#14121f;border-radius:12px;padding:14px}
 .stat b{display:block;font-size:34px;color:#ffcf33}
 .row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid #37324f}
 .row input{width:24px;height:24px;accent-color:#ff4d7a}
 [hidden]{display:none!important}
 </style>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
 <main>
@@ -32,8 +34,8 @@ button{background:#ffcf33;color:#14121f;border:0;border-radius:10px;padding:11px
 </form>
 <div id="panel" hidden>
 <button id="logout">Abmelden</button>
-<div id="pwbox">
-<h2>Passwort ändern</h2>
+<details id="pwbox" class="card">
+<summary>Passwort ändern</summary>
 <p id="pwhint" hidden style="color:#ff4d7a;font-weight:600">Dein Startpasswort ist leicht zu erraten. Bitte lege jetzt ein neues fest.</p>
 <form id="pwform">
 <label>Neues Passwort (mindestens 10 Zeichen)<input type="password" id="pw1" autocomplete="new-password" minlength="10" required></label>
@@ -41,8 +43,9 @@ button{background:#ffcf33;color:#14121f;border:0;border-radius:10px;padding:11px
 <button>Passwort speichern</button>
 </form>
 <p id="pwstatus" role="status"></p>
-</div>
+</details>
 <div id="rest">
+<section>
 <h2>Gerade online</h2>
 <div class="stats">
 <div class="stat"><b id="all">–</b>offene Seiten</div>
@@ -50,9 +53,11 @@ button{background:#ffcf33;color:#14121f;border:0;border-radius:10px;padding:11px
 <div class="stat"><b id="ki">–</b>bei KI-Anime</div>
 <div class="stat"><b id="busy">–</b>wandeln gerade um</div>
 </div>
-<p>Ein Schalter wirkt bei offenen Seiten nach spätestens 30 Sekunden.</p>
+</section>
+<p>Tippe auf einen Bereich, um ihn zu öffnen. Ein Schalter wirkt nach spätestens 30 Sekunden.</p>
 <div id="switches"></div>
-<h2>KI-Dateien &amp; Links</h2>
+<details class="card">
+<summary>KI-Dateien &amp; Links</summary>
 <p>Diese Einträge sehen alle Nutzer auf der KI-Anime-Seite. Haken = aktiv. Lade nur Dateien hoch, die du weitergeben darfst.</p>
 <div id="ailist"></div>
 <form id="aiform">
@@ -64,7 +69,11 @@ button{background:#ffcf33;color:#14121f;border:0;border-radius:10px;padding:11px
 <button id="aiadd">Hinzufügen</button>
 </form>
 <p id="aistatus" role="status"></p>
+</details>
+<details class="card">
+<summary>Punkte, Videos und Mitglieder</summary>
 <div id="community"></div>
+</details>
 </div>
 </div>
 </main>

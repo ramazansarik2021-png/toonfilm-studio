@@ -6,7 +6,7 @@ const SWITCHES=[['Seite',[['maintenance','Wartungsmodus (Haken = Seite gesperrt)
 ['Filter',NAMES.slice(1).map(n=>['filter:'+n,n])]];
 let channel=null;
 const weak=p=>p.length<10||/^(.)\1*$/.test(p);
-function gate(){const must=sessionStorage.getItem('tf-weak')==='1';$('rest').hidden=must;$('pwhint').hidden=!must}
+function gate(){const must=sessionStorage.getItem('tf-weak')==='1';$('rest').hidden=must;if(must)$('pwbox').open=true;$('pwhint').hidden=!must}
 async function panel(){
   const {data:{session}}=await db.auth.getSession();
   if(!session)return show(false);
@@ -17,7 +17,7 @@ async function panel(){
   const state=Object.fromEntries(flags.map(f=>[f.key,f.enabled]));
   $('switches').textContent='';
   for(const [title,list] of SWITCHES){
-    const h=document.createElement('h2');h.textContent=title;$('switches').append(h);
+    const group=document.createElement('details'),h=document.createElement('summary');group.className='card';h.textContent=title;group.append(h);$('switches').append(group);
     for(const [key,label] of list){
       const row=document.createElement('label'),box=document.createElement('input');row.className='row';box.type='checkbox';
       const invert=key==='maintenance';
@@ -30,7 +30,7 @@ async function panel(){
         if(error||!data.length){box.checked=!box.checked;say('Nicht gespeichert. Bitte neu anmelden.')}else say('Gespeichert: '+label);
         scrollTo({top:scrollY});
       };
-      row.append(label,box);$('switches').append(row);
+      row.append(label,box);group.append(row);
     }
   }
   gate();show(true);aiFiles();community();say('Angemeldet als '+session.user.email);watch();
