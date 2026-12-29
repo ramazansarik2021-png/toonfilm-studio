@@ -2,7 +2,7 @@ const db=window.tfClient,$=id=>document.getElementById(id),say=t=>$('status').te
 const NAMES=['Original','Comic','Anime','Bleistift','Ölgemälde','Pop-Art','Noir','Neon','Pixel-Art','Aquarell','Manga','VHS','Skizze','Zeichentrick','Cyberpunk','Comic-Mix','Gangster-Poster','Bausteine','Anime-Kinofilm','3D-Märchen','Cinematic','Gruselcomic','Porträt-Skizze'];
 // [Schlüssel, Beschriftung]. "maintenance" ist umgekehrt: Haken = Seite gesperrt.
 const SWITCHES=[['Seite',[['maintenance','Wartungsmodus (Haken = Seite gesperrt)']]],
-['Funktionen',[['export','Film umwandeln'],['save','Speichern'],['preview','Stil-Vorschau'],['favorites','Favoriten'],['trim','Ausschnitt wählen'],['effects','Video-Effekte'],['ki_page','KI-Anime-Seite'],['ki_photo','KI: Fotos'],['ki_video','KI: Videos'],['community','Community & Rangliste']]],
+['Funktionen',[['export','Film umwandeln'],['save','Speichern'],['preview','Stil-Vorschau'],['favorites','Favoriten'],['trim','Ausschnitt wählen'],['effects','Video-Effekte'],['ki_page','KI-Anime-Seite'],['ki_photo','KI: Fotos'],['ki_video','KI: Videos'],['ki_models','KI: bereitgestellte Dateien & Links'],['community','Community & Rangliste']]],
 ['Filter',NAMES.slice(1).map(n=>['filter:'+n,n])]];
 let channel=null;
 const weak=p=>p.length<10||/^(.)\1*$/.test(p);
@@ -33,8 +33,51 @@ async function panel(){
       row.append(label,box);$('switches').append(row);
     }
   }
-  gate();show(true);community();say('Angemeldet als '+session.user.email);watch();
+  gate();show(true);aiFiles();community();say('Angemeldet als '+session.user.email);watch();
 }
+async function aiFiles(){
+  const list=$('ailist');
+  const {data,error}=await db.from('toonfilm_ai_files').select('*').order('created_at');
+  if(error)return list.textContent='Die Liste konnte nicht geladen werden.';
+  list.textContent='';
+  if(!data.length)list.append('Noch keine Einträge.');
+  for(const f of data){
+    const r=document.createElement('div'),s=document.createElement('span'),box=document.createElement('input'),del=document.createElement('button');
+    r.className='row';s.textContent=f.title+' – '+f.style+' – '+(f.url?'Link':'Datei')+(f.active?'':' (aus)');s.style.cssText='flex:1;overflow-wrap:anywhere';
+    box.type='checkbox';box.checked=f.active;box.setAttribute('aria-label','Aktiv: '+f.title);
+    box.onchange=async()=>{const {data,error}=await db.from('toonfilm_ai_files').update({active:box.checked}).eq('id',f.id).select();
+      aisay(error||!data.length?'Nicht gespeichert.':'Gespeichert.');aiFiles()};
+    del.type='button';del.textContent='Löschen';
+    del.onclick=async()=>{if(!confirm('„'+f.title+'“ wirklich löschen?'))return;
+      if(f.path){const {error}=await db.storage.from('toonfilm-models').remove([f.path]);if(error)return aisay('Nicht gelöscht: '+error.message)}
+      const {data,error}=await db.from('toonfilm_ai_files').delete().eq('id',f.id).select();
+      aisay(error||!data.length?'Nicht gelöscht.':'Gelöscht.');aiFiles()};
+    r.append(s,box,del);list.append(r);
+  }
+}
+const aisay=t=>$('aistatus').textContent=t;
+$('aiform').onsubmit=async e=>{
+  e.preventDefault();
+  const file=$('aifile').files[0],url=$('aiurl').value.trim(),title=$('aititle').value.trim();
+  if(!title)return aisay('Bitte einen Namen eingeben.');
+  if(!file===!url)return aisay('Bitte entweder eine Datei wählen oder einen Link eintragen.');
+  if(url&&!/^https:\/\/\S+$/.test(url))return aisay('Der Link muss mit https:// beginnen.');
+  if(file&&!/\.onnx$/i.test(file.name))return aisay('Es sind nur KI-Dateien mit der Endung .onnx möglich.');
+  if(file&&file.size>50*1024*1024)return aisay('Die Datei ist größer als 50 MB.');
+  const row={title,style:$('aistyle').value};
+  $('aiadd').disabled=true;aisay(file?'Datei wird hochgeladen …':'Wird gespeichert …');
+  if(url)row.url=url;
+  else{
+    row.path=Date.now()+'-'+file.name.replace(/\.onnx$/i,'').replace(/[^A-Za-z0-9._-]/g,'_')+'.onnx';
+    const {error}=await db.storage.from('toonfilm-models').upload(row.path,file,{contentType:'application/octet-stream'});
+    if(error){$('aiadd').disabled=false;return aisay('Hochladen fehlgeschlagen: '+error.message)}
+  }
+  const {error}=await db.from('toonfilm_ai_files').insert(row);
+  if(error&&row.path)await db.storage.from('toonfilm-models').remove([row.path]);
+  $('aiadd').disabled=false;
+  if(error)return aisay('Nicht gespeichert: '+error.message);
+  $('aiform').reset();aisay('Hinzugefügt. Nutzer sehen es nach spätestens 30 Sekunden.');aiFiles();
+};
 async function community(){
   const box=$('community');
   const {data,error}=await db.rpc('toonfilm_admin_data');

@@ -10,7 +10,7 @@ body{margin:0;background:#14121f;color:#f4f1ff;font:16px/1.5 system-ui,sans-seri
 main{max-width:640px;margin:auto}
 a{color:#ffcf33}
 h1,h2{color:#ffcf33;margin:12px 0}
-input[type=email],input[type=password]{width:100%;box-sizing:border-box;font:inherit;padding:11px;border-radius:8px;border:0;margin:4px 0 12px}
+input[type=email],input[type=password],input[type=text],input[type=url],input[type=file]{width:100%;box-sizing:border-box;font:inherit;padding:11px;border-radius:8px;border:0;margin:4px 0 12px}
 button{background:#ffcf33;color:#14121f;border:0;border-radius:10px;padding:11px 18px;font:600 16px system-ui,sans-serif;cursor:pointer}
 .stats{display:flex;gap:12px;flex-wrap:wrap}
 .stat{flex:1;min-width:130px;background:#1f1c30;border-radius:12px;padding:14px}
@@ -52,6 +52,18 @@ button{background:#ffcf33;color:#14121f;border:0;border-radius:10px;padding:11px
 </div>
 <p>Ein Schalter wirkt bei offenen Seiten nach spätestens 30 Sekunden.</p>
 <div id="switches"></div>
+<h2>KI-Dateien &amp; Links</h2>
+<p>Diese Einträge sehen alle Nutzer auf der KI-Anime-Seite. Haken = aktiv. Lade nur Dateien hoch, die du weitergeben darfst.</p>
+<div id="ailist"></div>
+<form id="aiform">
+<h3>Neu hinzufügen</h3>
+<label>Name<input type="text" id="aititle" maxlength="80" required></label>
+<label>Stil <select id="aistyle"><option>Hayao</option><option>Shinkai</option><option>Porträt-Skizze</option><option>Eigenes Modell</option></select></label>
+<label>Entweder Quellen-Link (https://…)<input type="url" id="aiurl" maxlength="500"></label>
+<label>oder KI-Datei (.onnx, höchstens 50 MB)<input type="file" id="aifile"></label>
+<button id="aiadd">Hinzufügen</button>
+</form>
+<p id="aistatus" role="status"></p>
 <div id="community"></div>
 </div>
 </div>

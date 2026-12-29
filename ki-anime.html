@@ -20,9 +20,12 @@ canvas{max-width:100%;height:auto;border-radius:12px;margin-top:12px;display:blo
 <p><a href="index.html">← zurück zum ToonFilm Studio</a></p>
 <h1>KI-Anime</h1>
 <p>Eine KI zeichnet dein Foto oder kurzes Video im Anime-Stil neu. Sie rechnet auf deinem Gerät, nichts wird hochgeladen. Die KI-Bibliothek wird aus dem Internet geladen.</p>
-<p><strong>1. Einmalig:</strong> <a href="https://github.com/TachibanaYoshino/AnimeGANv3/releases/download/v1.1.0/AnimeGANv3_Hayao_36.onnx">KI-Datei herunterladen</a> und dann hier auswählen. Die Seite merkt sie sich in diesem Browser.</p>
+<p><strong>1.</strong> KI-Datei: Stellt der Admin eine bereit, wird sie von selbst geladen. Sonst einmalig herunterladen und dann hier auswählen. Die Seite merkt sie sich in diesem Browser.</p>
+<div id="sources">
+<a href="https://github.com/TachibanaYoshino/AnimeGANv3/releases/download/v1.1.0/AnimeGANv3_Hayao_36.onnx">KI-Datei herunterladen</a> und dann hier auswählen. Die Seite merkt sie sich in diesem Browser.</p>
 <a href="https://github.com/TachibanaYoshino/AnimeGANv3/releases/download/v1.1.0/AnimeGANv3_Shinkai_37.onnx">Zweiten Stil „Shinkai“ herunterladen</a><br>
 <a href="https://huggingface.co/public-data/AnimeGANv3-portrait-sketch/resolve/main/AnimeGANv3_PortraitSketch_25.onnx">„Porträt-Skizze“ herunterladen</a><br>
+</div>
 <span>Porträt-Stile wirken am besten, wenn das Gesicht das Foto fast ausfüllt. Schneide es vorher in deiner Galerie zu.</span><br>
 <label class="btn">KI-Datei wählen<input type="file" id="model" hidden></label>
 <label>Stil <select id="style"><option>Hayao</option><option>Shinkai</option><option>Porträt-Skizze</option><option>Eigenes Modell</option></select></label>
@@ -80,7 +83,7 @@ function store(mode,fn){return new Promise((ok,no)=>{const o=indexedDB.open('ki-
 // Gewählten Stil aktivieren
 function use(){const name=$('style').value;model=models[name]||null;session=null;
   $('modelStatus').textContent=model?'Stil '+name+' bereit: '+model.name:'Für '+name+' fehlt noch die KI-Datei.';ready()}
-for(const name in KEY)store('readonly',s=>s.get(KEY[name])).then(m=>{if(m&&!models[name]){models[name]=m;
+for(const name in KEY)store('readonly',s=>s.get(KEY[name])).then(m=>{if(m&&(!models[name]||models[name].server)){models[name]=m;
   if(!models.Hayao)$('style').value=name;if(!busy)use()}}).catch(()=>{});
 $('style').onchange=()=>{reset();$('save').hidden=true;if(img)draw();use()};
 $('model').onchange=e=>{
@@ -246,5 +249,6 @@ $('save').onclick=()=>view.toBlob(b=>{const a=document.createElement('a');a.href
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="cloud.js"></script>
 <script src="flags.js"></script>
+<script src="ki-sources.js"></script>
 </body>
 </html>
