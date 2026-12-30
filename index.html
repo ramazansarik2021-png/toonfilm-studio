@@ -169,7 +169,7 @@ progress{width:100%;accent-color:var(--hot)}
 
 <script>
 const $=id=>document.getElementById(id);
-const NAMES=['Original','Comic','Anime','Bleistift','Ölgemälde','Pop-Art','Noir','Neon','Pixel-Art','Aquarell','Manga','VHS','Skizze','Zeichentrick','Cyberpunk','Comic-Mix','Gangster-Poster','Bausteine','Anime-Kinofilm','3D-Märchen','Cinematic','Gruselcomic','Porträt-Skizze'];
+const NAMES=['Original','Comic','Anime','Bleistift','Ölgemälde','Pop-Art','Noir','Neon','Pixel-Art','Aquarell','Manga','VHS','Skizze','Zeichentrick','Cyberpunk','Comic-Mix','Gangster-Poster','Bausteine','Anime-Kinofilm','3D-Märchen','Cinematic','Gruselcomic','Porträt-Skizze','Ghibli-Look'];
 let mode=1;
 const view=$('view'),gl=view.getContext('webgl',{preserveDrawingBuffer:true});
 const video=document.createElement('video');video.playsInline=true;video.loop=true;
@@ -272,6 +272,18 @@ vec2 q=uv/px;float j=N(q/10.)*3.;float hatch=1.-smoothstep(.6,1.9,abs(mod(q.x*.8
 tone-=hatch*(1.-smoothstep(.12,.45,l))*.3*u2;
 float v=clamp(line*tone,0.,1.)*(.94+.08*N(q/1.6)+.03*N(q/28.));
 vec3 bg=mix(vec3(.99),vec3(.96,.9,.78),u3);c=mix(vec3(.11,.1,.12),bg,clamp(v,0.,1.));}
+if(mode==23){vec3 f=smoothC(1.8*u1);float l=max(L(f),.001);
+float q=mix(l*.8,l,smoothstep(.24,.42,l));q=mix(q,min(1.,l*1.1),smoothstep(.62,.8,l));
+vec3 g=clamp(f*(q/l),0.,1.);g=sat(g,1.12);
+float green=smoothstep(.02,.16,f.g-max(f.r,f.b));g=mix(g,g*vec3(.95,1.14,.8)+vec3(.02,.04,0.),green*u3);
+float sky=smoothstep(.03,.22,f.b-f.r)*smoothstep(.3,.6,l);g=mix(g,mix(g,vec3(.5,.77,.97),.5),sky*u3);
+g=mix(g,g*vec3(.9,.95,1.1)+vec3(.02,.03,.06),1.-smoothstep(.1,.5,l));
+g=mix(g,g*vec3(1.08,1.02,.9)+vec3(.02,.01,0.),smoothstep(.5,.85,l));
+vec2 p=uv/px;g*=1.+(N(p/22.)-.5)*.1+(N(p/5.)-.5)*.05+paper*(N(p/1.7)-.5)*.12;
+float e=max(G(.8),G(1.5)*.8);g=mix(g,g*vec3(.42,.28,.24),smoothstep(.3,.75,e)*u2);
+vec3 gw=vec3(0);for(int x=-2;x<=2;x++)for(int y=-2;y<=2;y++){vec3 q2=S(vec2(x,y)*6.);gw+=q2*smoothstep(.55,.95,L(q2))*exp(-float(x*x+y*y)*.22);}
+g=1.-(1.-clamp(g,0.,1.))*(1.-clamp(gw/9.*vec3(1.,.94,.82)*det*.7,0.,1.));
+c=mix(o,g,k);}
 c=(sat(c,satu)-.5)*con+.5+bri;
 vec3 ax=vec3(.57735);c=c*cos(hue)+cross(ax,c)*sin(hue)+ax*dot(ax,c)*(1.-cos(hue));
 if(F[5]>0.){float g=step(.86,R(vec2(floor(uv0.y*40.),floor(T*11.))));c=mix(c,c.brg,g*.8);}
@@ -307,7 +319,8 @@ const SPEC=[[],
 [K,M('u1','Weichheit'),M('u2','Glanzlicht'),M('u3','Farbfreude')],
 [K,M('u1','Kinofarben'),M('u2','Filmkorn'),['u3','Kinobalken',0,100,100]],
 [K,M('u1','Tuschelinien'),M('u2','Schraffur'),M('u3','Dunkle Ränder')],
-[['k','Linienstärke',0,100,60],M('u1','Strichbreite'),['u2','Schattierung',0,100,55],['u3','Papierton',0,100,35]]];
+[['k','Linienstärke',0,100,60],M('u1','Strichbreite'),['u2','Schattierung',0,100,55],['u3','Papierton',0,100,35]],
+[K,M('u1','Weichheit'),['u2','Feine Linien',0,100,55],['u3','Himmel und Grün',0,100,65],['det','Sonnenleuchten',0,100,50],['paper','Malpapier',0,100,35]]];
 const COMMON=[['bri','Helligkeit',0,100,50],['con','Kontrast',0,100,50],['satu','Sättigung',0,100,50],['hue','Farbton',0,100,50]];
 // Manga läuft ohne Regler; Noir ist schwarz-weiß und braucht keine Farbregler
 let specs=i=>i===10?[]:[...SPEC[i],...(i===6?COMMON.slice(0,2):COMMON)];
@@ -320,7 +333,8 @@ const START={
 'Comic-Mix':{k:60,u1:85,u2:35,u3:42,bri:53},'Gangster-Poster':{k:60,u1:42,u2:68,bri:54},
 'Bausteine':{u1:0,u2:75,u3:40},'Anime-Kinofilm':{k:65,u1:40,u2:45,bri:53},
 '3D-Märchen':{k:60,u1:55,u3:45},'Cinematic':{k:65,u2:35,u3:70,bri:55},
-'Gruselcomic':{k:65,u1:45,u2:35,u3:28,bri:60},'Porträt-Skizze':{k:65,u1:45,u2:50,u3:30}};
+'Gruselcomic':{k:65,u1:45,u2:35,u3:28,bri:60},'Porträt-Skizze':{k:65,u1:45,u2:50,u3:30},
+'Ghibli-Look':{k:85,u1:50,bri:52,satu:52}};
 const baseSpecs=specs;
 specs=i=>baseSpecs(i).map(x=>{const v=START[NAMES[i]]?.[x[0]];return v===undefined?x:[x[0],x[1],x[2],x[3],v]});
 const set=NAMES.map((n,i)=>Object.fromEntries(specs(i).map(x=>[x[0],x[4]])));
@@ -333,7 +347,7 @@ function uniform(n){
  if(n==='u3'&&mode===1)return v/100;
  if(n==='u1'&&mode===15)return v/100;
  if(n==='u3'&&mode===20)return v/100;
- if((n==='u2'||n==='u3')&&mode===22)return v/100;
+ if((n==='u2'||n==='u3')&&(mode===22||mode===23))return v/100;
  if(n==='bri')return (v-50)/150;
  if(n==='hue')return (v-50)/50*Math.PI;
  if(n==='satu')return v/50;
