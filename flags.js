@@ -3,7 +3,7 @@
 const db=window.tfClient;
 const onKI=!!document.getElementById('vfile');
 let off=new Set();
-const style=document.createElement('style');document.head.append(style);
+const style=document.createElement('style'),extra=document.createElement('style');document.head.append(style,extra);
 const cover=document.createElement('div');
 cover.style.cssText='position:fixed;inset:0;z-index:99;background:#14121f;color:#f4f1ff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;font:18px system-ui,sans-serif';
 const msg=document.createElement('p'),link=document.createElement('a');
@@ -23,7 +23,17 @@ function apply(){
   const closed=off.has('maintenance')?'Die Seite wird gerade gewartet. Bitte schau später wieder vorbei.':
     onKI&&off.has('ki_page')?'KI-Anime ist zurzeit ausgeschaltet.':'';
   msg.textContent=closed;cover.style.display=closed?'flex':'none';
-  if(onKI||typeof NAMES==='undefined')return;
+  if(onKI){
+    const select=document.getElementById('style'),options=[...select.options];
+    for(const o of options)o.hidden=o.disabled=off.has('ki_style:'+o.value);
+    const none=options.every(o=>o.disabled);
+    // Gewählter Stil abgeschaltet: auf den ersten erlaubten wechseln (nicht mitten in einer Umwandlung)
+    if(!none&&!select.disabled&&select.options[select.selectedIndex].disabled){select.value=options.find(o=>!o.disabled).value;select.dispatchEvent(new Event('change'))}
+    const hide=none?'#go,#vgo,label:has(#model),#style{display:none!important}':'';
+    if(extra.textContent!==hide)extra.textContent=hide;
+    return;
+  }
+  if(typeof NAMES==='undefined')return;
   const buttons=[...document.getElementById('filters').children];
   buttons.forEach((b,i)=>b.hidden=off.has('filter:'+NAMES[i]));
   for(const b of document.querySelectorAll('#previews button'))b.hidden=off.has('filter:'+b.textContent);

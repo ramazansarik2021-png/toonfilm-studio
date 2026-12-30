@@ -3,6 +3,7 @@ const NAMES=['Original','Comic','Anime','Bleistift','Ölgemälde','Pop-Art','Noi
 // [Schlüssel, Beschriftung]. "maintenance" ist umgekehrt: Haken = Seite gesperrt.
 const SWITCHES=[['Seite',[['maintenance','Wartungsmodus (Haken = Seite gesperrt)']]],
 ['Funktionen',[['export','Film umwandeln'],['save','Speichern'],['preview','Stil-Vorschau'],['favorites','Favoriten'],['trim','Ausschnitt wählen'],['effects','Video-Effekte'],['ki_page','KI-Anime-Seite'],['ki_photo','KI: Fotos'],['ki_video','KI: Videos'],['ki_pro','KI: Profi-Umwandlung (Google Colab)'],['ki_models','KI: bereitgestellte Dateien & Links'],['community','Community & Rangliste']]],
+['KI-Stile',['Hayao','Shinkai','Porträt-Skizze','Ghibli-c1','3D-Märchen','3D-Porträt','Eigenes Modell'].map(n=>['ki_style:'+n,n])],
 ['Filter',NAMES.slice(1).map(n=>['filter:'+n,n])]];
 let channel=null;
 const weak=p=>p.length<10||/^(.)\1*$/.test(p);
