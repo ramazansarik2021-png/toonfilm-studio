@@ -38,7 +38,7 @@ function apply(){
   if(off.has('photo')&&photo)showDemo();
   const buttons=[...document.getElementById('filters').children];
   buttons.forEach((b,i)=>b.hidden=off.has('filter:'+NAMES[i]));
-  for(const b of document.querySelectorAll('#previews button'))b.hidden=off.has('filter:'+b.textContent);
+  for(const b of document.querySelectorAll('#previews button'))b.hidden=off.has('filter:'+b.dataset.filter);
   if(off.has('filter:'+NAMES[mode])&&document.getElementById('cancel').hidden){
     const free=buttons.findIndex(b=>!b.hidden);if(free>=0)setMode(free)}
 }

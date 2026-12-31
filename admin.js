@@ -2,7 +2,7 @@ const db=window.tfClient,$=id=>document.getElementById(id),say=t=>$('status').te
 const NAMES=['Original','Comic','Anime','Bleistift','Ölgemälde','Pop-Art','Noir','Neon','Pixel-Art','Aquarell','Manga','VHS','Skizze','Zeichentrick','Cyberpunk','Comic-Mix','Gangster-Poster','Bausteine','Anime-Kinofilm','3D-Märchen','Cinematic','Gruselcomic','Porträt-Skizze','Ghibli-Look'];
 // [Schlüssel, Beschriftung]. "maintenance" ist umgekehrt: Haken = Seite gesperrt.
 const SWITCHES=[['Seite',[['maintenance','Wartungsmodus (Haken = Seite gesperrt)']]],
-['Funktionen',[['export','Film umwandeln'],['save','Speichern'],['photo','Fotos in den Kunstfiltern'],['share','Teilen-Knopf'],['watermark','Wasserzeichen'],['preview','Stil-Vorschau'],['favorites','Favoriten'],['trim','Ausschnitt wählen'],['effects','Video-Effekte'],['ki_page','KI-Anime-Seite'],['ki_photo','KI: Fotos'],['ki_video','KI: Videos'],['ki_pro','KI: Profi-Umwandlung (Google Colab)'],['ki_models','KI: bereitgestellte Dateien & Links'],['community','Community & Rangliste'],['weekly','Wochen-Rangliste'],['ranks','Ränge & Abzeichen'],['challenge','Wochen-Challenge']]],
+['Funktionen',[['export','Film umwandeln'],['save','Speichern'],['photo','Fotos in den Kunstfiltern'],['share','Teilen-Knopf'],['watermark','Wasserzeichen'],['preview','Stil-Vorschau'],['favorites','Favoriten'],['trim','Ausschnitt wählen'],['effects','Video-Effekte'],['ki_page','KI-Anime-Seite'],['ki_photo','KI: Fotos'],['ki_video','KI: Videos'],['ki_pro','KI: Profi-Umwandlung (Google Colab)'],['ki_models','KI: bereitgestellte Dateien & Links'],['community','Community & Rangliste'],['likes','Herz-Knopf bei Videos'],['reports','Melden-Knopf bei Videos'],['lang','Sprachen (Türkisch, Englisch)'],['weekly','Wochen-Rangliste'],['ranks','Ränge & Abzeichen'],['challenge','Wochen-Challenge']]],
 ['KI-Stile',['Hayao','Shinkai','Porträt-Skizze','Ghibli-c1','3D-Märchen','3D-Porträt','Eigenes Modell'].map(n=>['ki_style:'+n,n])],
 ['Filter',NAMES.slice(1).map(n=>['filter:'+n,n])]];
 let channel=null;
@@ -108,8 +108,11 @@ async function community(){
     i.onchange=()=>{const v=Math.round(+i.value);if(v>=0&&v<=1000)set('config',k,v);else say('Bitte 0 bis 1000.')};row(label,i)}
   head('Videos');
   if(!data.videos.length)box.append('Noch keine Videos.');
-  for(const v of data.videos){row(v.title+' (von '+v.nickname+')'+(v.hidden?' – ausgeblendet':''),button(v.hidden?'Einblenden':'Ausblenden',()=>set('video',v.id,v.hidden?0:1)));
-    const a=document.createElement('a');a.textContent=v.url;if(v.url.startsWith('https://')){a.href=v.url;a.target='_blank';a.rel='noopener noreferrer'}a.style.overflowWrap='anywhere';box.append(a)}
+  const reported=data.videos.filter(v=>v.reports>0).length;
+  if(reported){const p=document.createElement('p');p.textContent='⚑ '+reported+(reported===1?' Video wurde':' Videos wurden')+' gemeldet. Gemeldete stehen oben.';p.style.cssText='color:#ff4d7a;font-weight:600';box.append(p)}
+  for(const v of data.videos){row(v.title+' (von '+v.nickname+')'+(v.hidden?' – ausgeblendet':'')+(v.reports?' – ⚑ '+v.reports+(v.reports===1?' Meldung':' Meldungen'):''),button(v.hidden?'Einblenden':'Ausblenden',()=>set('video',v.id,v.hidden?0:1)));
+    const a=document.createElement('a');a.textContent=v.url;if(v.url.startsWith('https://')){a.href=v.url;a.target='_blank';a.rel='noopener noreferrer'}a.style.overflowWrap='anywhere';box.append(a);
+    if(v.reports)box.append(document.createElement('br'),button('Meldungen verwerfen',()=>set('reports',v.id,0)))}
   head('Mitglieder');
   if(!data.users.length)box.append('Noch keine Mitglieder.');
   for(const u of data.users)row(u.nickname+' – '+u.points+' Punkte'+(u.banned?' – gesperrt':''),button(u.banned?'Entsperren':'Sperren',()=>set('user',u.nickname,u.banned?0:1)));

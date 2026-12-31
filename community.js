@@ -39,11 +39,20 @@ function draw(){
   list.forEach((v,i)=>{
     const d=el('div');d.className='item';
     const a=el('a',(tab==='new'?'':(i+1)+'. ')+(v.challenge?'🏆 ':'')+v.title);
+    a.translate=false; // Titel stammt von Mitgliedern und wird nicht übersetzt
     if(v.url.startsWith('https://')){a.href=v.url;a.target='_blank';a.rel='noopener noreferrer nofollow'}
     d.append(a,el('br'),el('small','von '+v.nickname+' · '+(v.votes?v.avg+' ★ aus '+v.votes+' Bewertungen':'noch keine Bewertung')),el('br'));
     if(v.mine){const x=el('button','Mein Video löschen');x.className='plain';x.onclick=()=>confirm('Video und die Punkte dafür löschen?')&&call('toonfilm_delete_video',{p_video:v.id},'Gelöscht.');d.append(x)}
     else for(let n=1;n<=5;n++){const s=el('button',n<=(v.my_stars||0)?'★':'☆');s.className='star';s.setAttribute('aria-label',n+' Sterne für '+v.title);
       s.onclick=()=>board.me?call('toonfilm_rate',{p_video:v.id,p_stars:n},'Danke für deine Bewertung.'):say('Zum Bewerten bitte oben anmelden.');d.append(s)}
+    // Herz und Melden: null heißt, der Admin hat die Funktion ausgeschaltet
+    const bar=el('div');
+    if(v.likes!=null){const h=el('button',(v.liked?'❤️ ':'🤍 ')+v.likes);h.className='plain';h.setAttribute('aria-pressed',!!v.liked);h.setAttribute('aria-label','Herz');h.disabled=v.mine;
+      h.onclick=()=>board.me?call('toonfilm_like',{p_video:v.id}):say('Für ein Herz bitte oben anmelden.');bar.append(h)}
+    if(v.reported!=null&&!v.mine){const m=el('button',v.reported?'Gemeldet':'⚑ Melden');m.className='plain';m.disabled=v.reported;
+      m.onclick=()=>{if(!board.me)return say('Zum Melden bitte oben anmelden.');
+        if(confirm('Dieses Video als unpassend melden?'))call('toonfilm_report',{p_video:v.id},'Danke. Der Admin sieht sich das Video an.')};bar.append(m)}
+    if(bar.children.length)d.append(bar);
     box.append(d);
   });
   $('users').textContent='';

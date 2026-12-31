@@ -503,7 +503,7 @@ $('previewBtn').onclick=async()=>{
  $('split').value=0;previewing=true;
  NAMES.forEach((n,i)=>{mode=i;held='';render();still.width=260;still.height=Math.round(260*view.height/view.width);still.getContext('2d').drawImage(view,0,0,still.width,still.height);
   const b=document.createElement('button'),img=document.createElement('img');b.style.padding='4px';img.src=still.toDataURL('image/jpeg',.8);img.alt='';img.style.cssText='width:100%;display:block;border-radius:6px';
-  b.append(img,n);b.onclick=()=>{setMode(i);box.hidden=true};box.append(b)});
+  b.dataset.filter=n;b.append(img,n);b.onclick=()=>{setMode(i);box.hidden=true};box.append(b)});
  previewing=false;mode=keepMode;$('split').value=keepSplit;held='';render();
 };
 // Favoriten: Stil samt Reglerwerten in diesem Browser merken
@@ -575,6 +575,7 @@ window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.ho
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="cloud.js"></script>
+<script src="i18n.js"></script>
 <script src="flags.js"></script>
 </body>
 </html>
