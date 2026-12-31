@@ -2,7 +2,7 @@ const db=window.tfClient,$=id=>document.getElementById(id),say=t=>$('status').te
 const NAMES=['Original','Comic','Anime','Bleistift','Ölgemälde','Pop-Art','Noir','Neon','Pixel-Art','Aquarell','Manga','VHS','Skizze','Zeichentrick','Cyberpunk','Comic-Mix','Gangster-Poster','Bausteine','Anime-Kinofilm','3D-Märchen','Cinematic','Gruselcomic','Porträt-Skizze','Ghibli-Look'];
 // [Schlüssel, Beschriftung]. "maintenance" ist umgekehrt: Haken = Seite gesperrt.
 const SWITCHES=[['Seite',[['maintenance','Wartungsmodus (Haken = Seite gesperrt)']]],
-['Funktionen',[['export','Film umwandeln'],['save','Speichern'],['preview','Stil-Vorschau'],['favorites','Favoriten'],['trim','Ausschnitt wählen'],['effects','Video-Effekte'],['ki_page','KI-Anime-Seite'],['ki_photo','KI: Fotos'],['ki_video','KI: Videos'],['ki_pro','KI: Profi-Umwandlung (Google Colab)'],['ki_models','KI: bereitgestellte Dateien & Links'],['community','Community & Rangliste']]],
+['Funktionen',[['export','Film umwandeln'],['save','Speichern'],['photo','Fotos in den Kunstfiltern'],['share','Teilen-Knopf'],['watermark','Wasserzeichen'],['preview','Stil-Vorschau'],['favorites','Favoriten'],['trim','Ausschnitt wählen'],['effects','Video-Effekte'],['ki_page','KI-Anime-Seite'],['ki_photo','KI: Fotos'],['ki_video','KI: Videos'],['ki_pro','KI: Profi-Umwandlung (Google Colab)'],['ki_models','KI: bereitgestellte Dateien & Links'],['community','Community & Rangliste']]],
 ['KI-Stile',['Hayao','Shinkai','Porträt-Skizze','Ghibli-c1','3D-Märchen','3D-Porträt','Eigenes Modell'].map(n=>['ki_style:'+n,n])],
 ['Filter',NAMES.slice(1).map(n=>['filter:'+n,n])]];
 let channel=null;

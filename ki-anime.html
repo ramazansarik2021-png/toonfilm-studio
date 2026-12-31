@@ -43,6 +43,7 @@ canvas{max-width:100%;height:auto;border-radius:12px;margin-top:12px;display:blo
 
 <button class="btn full" id="go" disabled>In Anime umwandeln</button>
 <button class="btn" id="save" hidden>Bild speichern</button>
+<button class="btn" id="share" hidden>Bild teilen</button>
 <p id="status" role="status">Wähle zuerst ein Foto.</p>
 <canvas id="view" hidden></canvas>
 <details class="plain">
@@ -66,6 +67,7 @@ canvas{max-width:100%;height:auto;border-radius:12px;margin-top:12px;display:blo
 <button class="btn" id="vstop" hidden>Abbrechen</button>
 <button class="btn" id="vmake" hidden>Video erstellen</button>
 <button class="btn" id="vsave" hidden>Video speichern</button>
+<button class="btn" id="vshare" hidden>Video teilen</button>
 <div id="vprog" hidden><progress id="vbar" max="1" value="0" style="width:100%;height:18px;accent-color:#ffcf33"></progress><p id="vtime" style="margin:4px 0;font-weight:600"></p></div>
 <p id="vstatus" role="status">Wähle ein Video.</p>
 <canvas id="vview" hidden></canvas>
@@ -266,6 +268,19 @@ $('save').onclick=()=>view.toBlob(b=>{const a=document.createElement('a');a.href
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="cloud.js"></script>
+<script>
+// Teilen-Knöpfe: erscheinen zusammen mit den Speichern-Knöpfen, wenn das Handy Dateien teilen kann
+(()=>{
+const file=(blob,n)=>new File([blob],n,{type:blob.type.split(';')[0]});
+const able=(type,n)=>{try{return !!navigator.canShare&&navigator.canShare({files:[file(new Blob(['x'],{type}),n)]})}catch(e){return false}};
+const send=(blob,n,say)=>navigator.share({files:[file(blob,n)]}).catch(e=>{if(e.name!=='AbortError')say('Teilen hat nicht geklappt. Bitte speichere die Datei.')});
+for(const [from,to,ok] of [['save','share',able('image/jpeg','a.jpg')],['vsave','vshare',able('video/mp4','a.mp4')||able('video/webm','a.webm')]]){
+ const a=document.getElementById(from),b=document.getElementById(to);
+ new MutationObserver(()=>b.hidden=a.hidden||!ok).observe(a,{attributes:true,attributeFilter:['hidden']})}
+document.getElementById('share').onclick=()=>view.toBlob(b=>b&&send(b,'ki-anime.jpg',say),'image/jpeg',.93);
+document.getElementById('vshare').onclick=()=>result&&send(result.blob,result.name,vsay);
+})();
+</script>
 <script src="flags.js"></script>
 <script src="ki-sources.js"></script>
 </body>

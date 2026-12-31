@@ -14,7 +14,7 @@ foot.style.cssText='max-width:1000px;margin:32px auto 0;padding:16px 0;border-to
 foot.innerHTML='<p>Die Seite zählt anonym, wie viele Besucher gerade online sind.</p><p><a id="communityLink" href="community.html" style="color:#ffcf33">Community &amp; Rangliste</a></p><a href="admin.html" style="color:#ffcf33">Admin</a>';
 document.body.append(foot);
 
-const CSS={effects:'#effects,#tabFx',community:'#communityLink',export:'#export',save:'#save,#shot,#vsave',preview:'#previewBtn,#previews',favorites:'#favAdd,#favs',trim:'#trim',
+const CSS={effects:'#effects,#tabFx',community:'#communityLink',export:'#export',save:'#save,#shot,#vsave,#share,#shotShare,#vshare',photo:'#photoLabel',share:'#share,#shotShare,#vshare',watermark:'#wmRow',preview:'#previewBtn,#previews',favorites:'#favAdd,#favs',trim:'#trim',
   ki_page:'a[href="ki-anime.html"]',ki_pro:'#pro',ki_photo:'label:has(#file),#go',ki_video:'label:has(#vfile),#vgo,#vmake,#len,#fps'};
 function apply(){
   const ids=Object.keys(CSS).filter(k=>off.has(k)&&!(onKI&&k==='export')&&!(!onKI&&k.startsWith('ki_')&&k!=='ki_page'));
@@ -34,6 +34,8 @@ function apply(){
     return;
   }
   if(typeof NAMES==='undefined')return;
+  window.tfOff=off; // das Wasserzeichen wird beim Zeichnen abgefragt
+  if(off.has('photo')&&photo)showDemo();
   const buttons=[...document.getElementById('filters').children];
   buttons.forEach((b,i)=>b.hidden=off.has('filter:'+NAMES[i]));
   for(const b of document.querySelectorAll('#previews button'))b.hidden=off.has('filter:'+b.textContent);
