@@ -39,25 +39,36 @@ small{color:#aaa3c4}
 <h2>Spitzname wählen</h2>
 <form id="nickForm"><label>Er ist für alle sichtbar<input id="nick" minlength="3" maxlength="20" required></label><button>Speichern</button></form>
 </section>
+<section id="challengeBox" hidden>
+<h2>Wochen-Challenge</h2>
+<p id="challengeTitle" style="font-size:20px;font-weight:600"></p>
+<p id="challengeText">Verlinke ein Video zum Thema. Die besten drei ab 3 Bewertungen bekommen Bonuspunkte.</p>
+<p id="winners"></p>
+</section>
 <section id="mine" hidden>
 <p id="me"></p>
+<p id="badges"></p>
 <h2>Kurzvideo verlinken</h2>
 <form id="addForm">
 <label>Titel<input id="title" minlength="2" maxlength="80" required></label>
 <label>Link (YouTube, TikTok oder Instagram)<input type="url" id="url" maxlength="300" required></label>
+<label id="joinRow" hidden style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="join" checked style="width:24px;height:24px;margin:0"> Bei der Challenge mitmachen</label>
 <button>Verlinken</button>
 </form>
 </section>
 <section>
 <h2>Beste Kurzvideos</h2>
-<button class="plain" data-tab="week" aria-pressed="true">Diese Woche</button><button class="plain" data-tab="all" aria-pressed="false">Insgesamt</button><button class="plain" data-tab="new" aria-pressed="false">Neu bewerten</button>
+<button class="plain" data-tab="week" aria-pressed="true">Diese Woche</button><button class="plain" data-tab="all" aria-pressed="false">Insgesamt</button><button class="plain" data-tab="new" aria-pressed="false">Neu bewerten</button><button class="plain" data-tab="challenge" id="tabChallenge" aria-pressed="false" hidden>Challenge</button>
 <p><small>In die Rangliste kommt ein Video ab 3 Bewertungen. „Diese Woche“ zeigt Videos der letzten 7 Tage.</small></p>
 <div id="videos"></div>
 </section>
-<section><h2>Top-Mitglieder</h2><ol id="users"></ol></section>
+<section><h2>Top-Mitglieder</h2>
+<div id="memberTabs" hidden><button class="plain" data-members="week" aria-pressed="true">Diese Woche</button><button class="plain" data-members="users" aria-pressed="false">Insgesamt</button><p><small>Die Wochenliste beginnt jeden Montag neu.</small></p></div>
+<ol id="users"></ol><p id="noUsers" hidden>Diese Woche hat noch niemand Punkte. Du kannst den Anfang machen.</p></section>
 <section>
 <h2>So gibt es Punkte</h2>
-<p>Video umwandeln (bis 5-mal am Tag), Video verlinken (bis 3-mal am Tag) und Sterne für deine Videos. Punkte haben keinen Geldwert.</p>
+<p>Video umwandeln (bis 5-mal am Tag), Video verlinken (bis 3-mal am Tag), Sterne für deine Videos und Siege bei einer Challenge. Punkte haben keinen Geldwert.</p>
+<p id="rankInfo" hidden>Ränge: Anfänger, Zeichner ab 50, Regisseur ab 200, Legende ab 500 Punkten.</p>
 <p><small>Gespeichert werden E-Mail-Adresse, Spitzname, verlinkte Videos, Bewertungen und Punkte (Datenbank bei Supabase, Region EU). Deine Videodateien werden nicht hochgeladen.</small></p>
 <button class="plain" id="logout" hidden>Abmelden</button><button class="plain" id="deleteMe" hidden>Meine Community-Daten löschen</button>
 </section>

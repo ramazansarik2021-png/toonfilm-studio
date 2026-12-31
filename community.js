@@ -1,5 +1,5 @@
 const db=window.tfClient,$=id=>document.getElementById(id),say=t=>$('status').textContent=t;
-let board={videos:[],users:[],me:null},session=null,tab='week';
+let board={videos:[],users:[],me:null},session=null,tab='week',members='week';
 function el(tag,text){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e}
 // Ruft eine Datenbankfunktion auf und zeigt Fehlermeldungen an
 async function call(name,args,ok){
@@ -16,18 +16,29 @@ async function load(){
   board=data;
   $('auth').hidden=!!session;$('logout').hidden=!session;
   $('nickBox').hidden=!session||!!board.me;$('mine').hidden=!board.me;$('deleteMe').hidden=!board.me;
-  if(board.me)$('me').textContent=board.me.nickname+': '+board.me.points+' Punkte'+(board.me.banned?' (gesperrt)':'');
+  const me=board.me,ch=board.challenge,last=board.last_winners;
+  if(me)$('me').textContent=me.nickname+': '+me.points+' Punkte'+(me.rank?' · Rang '+me.rank:'')+(me.banned?' (gesperrt)':'');
+  $('badges').textContent=me&&me.badges&&me.badges.length?'Abzeichen: '+me.badges.map(b=>'🏅 '+b).join('  '):'';
+  $('badges').hidden=!$('badges').textContent;
+  $('rankInfo').hidden=!(board.users[0]&&board.users[0].rank)&&!(me&&me.rank);
+  $('challengeBox').hidden=!ch&&!last;
+  $('challengeTitle').textContent=ch?'Thema: '+ch.title:'Gerade läuft keine Challenge.';
+  $('challengeText').hidden=!ch;$('joinRow').hidden=!ch;$('joinRow').style.display=ch?'flex':'none';$('tabChallenge').hidden=!ch;
+  $('winners').textContent=last?'🏆 Zuletzt „'+last.title+'“: '+last.winners:'';
+  if(!ch&&tab==='challenge'){tab='week';document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.tab===tab))}
+  $('memberTabs').hidden=!board.week;
   draw();
 }
 function draw(){
   const week=Date.now()-7*864e5;
   let list=board.videos;
-  if(tab!=='new'){list=list.filter(v=>v.votes>=3&&(tab==='all'||Date.parse(v.created_at)>week)).sort((a,b)=>b.avg-a.avg||b.votes-a.votes).slice(0,20)}
+  if(tab==='challenge')list=list.filter(v=>v.challenge).sort((a,b)=>b.avg-a.avg||b.votes-a.votes);
+  else if(tab!=='new'){list=list.filter(v=>v.votes>=3&&(tab==='all'||Date.parse(v.created_at)>week)).sort((a,b)=>b.avg-a.avg||b.votes-a.votes).slice(0,20)}
   const box=$('videos');box.textContent='';
   if(!list.length)box.append(el('p',tab==='new'?'Noch keine Videos. Verlinke das erste!':'Noch kein Video mit 3 Bewertungen. Bewerte unter „Neu bewerten“.'));
   list.forEach((v,i)=>{
     const d=el('div');d.className='item';
-    const a=el('a',(tab==='new'?'':(i+1)+'. ')+v.title);
+    const a=el('a',(tab==='new'?'':(i+1)+'. ')+(v.challenge?'🏆 ':'')+v.title);
     if(v.url.startsWith('https://')){a.href=v.url;a.target='_blank';a.rel='noopener noreferrer nofollow'}
     d.append(a,el('br'),el('small','von '+v.nickname+' · '+(v.votes?v.avg+' ★ aus '+v.votes+' Bewertungen':'noch keine Bewertung')),el('br'));
     if(v.mine){const x=el('button','Mein Video löschen');x.className='plain';x.onclick=()=>confirm('Video und die Punkte dafür löschen?')&&call('toonfilm_delete_video',{p_video:v.id},'Gelöscht.');d.append(x)}
@@ -36,11 +47,14 @@ function draw(){
     box.append(d);
   });
   $('users').textContent='';
-  board.users.forEach(u=>$('users').append(el('li',u.nickname+' – '+u.points+' Punkte')));
+  const people=members==='week'&&board.week?board.week:board.users;
+  people.forEach(u=>$('users').append(el('li',u.nickname+' – '+u.points+' Punkte'+(u.rank?' · '+u.rank:''))));
+  $('noUsers').hidden=!(people===board.week&&!people.length);
 }
 if(!db)say('Keine Verbindung. Bitte Seite neu laden.');
 else{
   document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-pressed',x===b));draw()});
+  document.querySelectorAll('[data-members]').forEach(b=>b.onclick=()=>{members=b.dataset.members;document.querySelectorAll('[data-members]').forEach(x=>x.setAttribute('aria-pressed',x===b));draw()});
   $('authForm').onsubmit=async e=>{e.preventDefault();say('Anmelden …');
     const {error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('pass').value});
     if(error)return say('Anmeldung fehlgeschlagen. Bitte E-Mail und Passwort prüfen.');
@@ -55,7 +69,7 @@ else{
     else say('Fast fertig: Öffne die Bestätigungs-E-Mail und melde dich danach hier an.')};
   $('nickForm').onsubmit=e=>{e.preventDefault();call('toonfilm_join',{nick:$('nick').value},'Spitzname gespeichert.')};
   $('addForm').onsubmit=async e=>{e.preventDefault();
-    if(await call('toonfilm_add_video',{p_title:$('title').value,p_url:$('url').value},p=>'Verlinkt: +'+p+' Punkte.'))e.target.reset()};
+    if(await call('toonfilm_add_video',{p_title:$('title').value,p_url:$('url').value,p_challenge:!!board.challenge&&$('join').checked},p=>'Verlinkt: +'+p+' Punkte.'))e.target.reset()};
   $('logout').onclick=async()=>{await db.auth.signOut();say('Abgemeldet.');load()};
   $('deleteMe').onclick=()=>confirm('Spitzname, Videos, Bewertungen und Punkte endgültig löschen?')&&call('toonfilm_delete_me',{},'Deine Community-Daten sind gelöscht.');
   load();

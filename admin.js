@@ -2,7 +2,7 @@ const db=window.tfClient,$=id=>document.getElementById(id),say=t=>$('status').te
 const NAMES=['Original','Comic','Anime','Bleistift','Ölgemälde','Pop-Art','Noir','Neon','Pixel-Art','Aquarell','Manga','VHS','Skizze','Zeichentrick','Cyberpunk','Comic-Mix','Gangster-Poster','Bausteine','Anime-Kinofilm','3D-Märchen','Cinematic','Gruselcomic','Porträt-Skizze','Ghibli-Look'];
 // [Schlüssel, Beschriftung]. "maintenance" ist umgekehrt: Haken = Seite gesperrt.
 const SWITCHES=[['Seite',[['maintenance','Wartungsmodus (Haken = Seite gesperrt)']]],
-['Funktionen',[['export','Film umwandeln'],['save','Speichern'],['photo','Fotos in den Kunstfiltern'],['share','Teilen-Knopf'],['watermark','Wasserzeichen'],['preview','Stil-Vorschau'],['favorites','Favoriten'],['trim','Ausschnitt wählen'],['effects','Video-Effekte'],['ki_page','KI-Anime-Seite'],['ki_photo','KI: Fotos'],['ki_video','KI: Videos'],['ki_pro','KI: Profi-Umwandlung (Google Colab)'],['ki_models','KI: bereitgestellte Dateien & Links'],['community','Community & Rangliste']]],
+['Funktionen',[['export','Film umwandeln'],['save','Speichern'],['photo','Fotos in den Kunstfiltern'],['share','Teilen-Knopf'],['watermark','Wasserzeichen'],['preview','Stil-Vorschau'],['favorites','Favoriten'],['trim','Ausschnitt wählen'],['effects','Video-Effekte'],['ki_page','KI-Anime-Seite'],['ki_photo','KI: Fotos'],['ki_video','KI: Videos'],['ki_pro','KI: Profi-Umwandlung (Google Colab)'],['ki_models','KI: bereitgestellte Dateien & Links'],['community','Community & Rangliste'],['weekly','Wochen-Rangliste'],['ranks','Ränge & Abzeichen'],['challenge','Wochen-Challenge']]],
 ['KI-Stile',['Hayao','Shinkai','Porträt-Skizze','Ghibli-c1','3D-Märchen','3D-Porträt','Eigenes Modell'].map(n=>['ki_style:'+n,n])],
 ['Filter',NAMES.slice(1).map(n=>['filter:'+n,n])]];
 let channel=null;
@@ -88,8 +88,22 @@ async function community(){
   const set=async(what,target,val)=>{const {error}=await db.rpc('toonfilm_admin_set',{what,target:String(target),val});say(error?'Nicht gespeichert: '+error.message:'Gespeichert.');community()};
   const row=(text,control)=>{const r=document.createElement('div'),s=document.createElement('span');r.className='row';s.textContent=text;s.style.overflowWrap='anywhere';r.append(s,control);box.append(r)};
   const button=(t,fn)=>{const b=document.createElement('button');b.textContent=t;b.onclick=fn;return b};
+  head('Wochen-Challenge');
+  const act=async(action,p_title)=>{const {data,error}=await db.rpc('toonfilm_admin_challenge',{action,p_title});
+    say(error?'Nicht gespeichert: '+error.message:data);$('chmsg').textContent=error?error.message:data;community2()};
+  const community2=async()=>{const note=$('chmsg')?.textContent;await community();if(note)$('chmsg').textContent=note};
+  if(data.challenge){
+    box.append('Läuft: „'+data.challenge.title+'“ ('+data.challenge.videos+' Videos)');
+    const bar=document.createElement('div');
+    bar.append(button('Beenden und Sieger küren',()=>confirm('Challenge beenden und Bonuspunkte verteilen?')&&act('finish')),
+      button('Ohne Sieger abbrechen',()=>confirm('Challenge ohne Gewinner beenden?')&&act('cancel')));box.append(bar);
+  }else{
+    const i=document.createElement('input');i.type='text';i.maxLength=80;i.placeholder='z. B. Winter im Ghibli-Look';i.setAttribute('aria-label','Thema der Challenge');
+    box.append(i,button('Challenge starten',()=>i.value.trim().length<3?($('chmsg').textContent='Das Thema braucht mindestens 3 Zeichen.'):act('start',i.value)));
+  }
+  const note=document.createElement('p');note.id='chmsg';note.setAttribute('role','status');box.append(note);
   head('Punktwerte');
-  for(const [k,label] of [['convert','Video umwandeln'],['link','Video verlinken'],['star','Pro erhaltenem Stern']]){
+  for(const [k,label] of [['convert','Video umwandeln'],['link','Video verlinken'],['star','Pro erhaltenem Stern'],['bonus1','Challenge: 1. Platz'],['bonus2','Challenge: 2. Platz'],['bonus3','Challenge: 3. Platz']]){
     const i=document.createElement('input');i.type='number';i.min=0;i.max=1000;i.value=data.config[k];i.style.width='90px';
     i.onchange=()=>{const v=Math.round(+i.value);if(v>=0&&v<=1000)set('config',k,v);else say('Bitte 0 bis 1000.')};row(label,i)}
   head('Videos');
